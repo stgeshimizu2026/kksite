@@ -1,4 +1,5 @@
 ---
+export const prerender = false;
 import Layout from '../../layouts/Layout.astro'; import {requireAdmin} from '../../lib/supabase';
 const a=await requireAdmin(Astro.cookies,Astro.request); if(!a.ok)return Astro.redirect('/auth/signin');
 ---

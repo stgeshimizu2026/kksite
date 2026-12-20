@@ -1,4 +1,5 @@
 ---
+export const prerender = false;
 import Layout from '../../layouts/Layout.astro'; import {requireStaff,serviceClient} from '../../lib/supabase';
 const auth=await requireStaff(Astro.cookies,Astro.request); if(!auth.ok)return Astro.redirect('/auth/signin');
 const svc=serviceClient(); const q=(Astro.url.searchParams.get('q')||'').trim(); let query=svc.from('profiles').select('id,member_code,email,display_name,phone,birth_date,guardian_name,guardian_phone,region,role').order('created_at',{ascending:false}).limit(100); if(q)query=query.or(`display_name.ilike.%${q}%,email.ilike.%${q}%,member_code.ilike.%${q}%,phone.ilike.%${q}%`); const {data:members}=await query; const ids=(members||[]).map(m=>m.id); const {data:children}=ids.length?await svc.from('children').select('id,profile_id,member_code,name,birth_date').in('profile_id',ids).order('birth_date'):{data:[]}; const childrenBy=new Map<string,any[]>(); for(const c of children||[])childrenBy.set(c.profile_id,[...(childrenBy.get(c.profile_id)||[]),c]);

@@ -1,4 +1,5 @@
 ---
+export const prerender = false;
 import Layout from '../../layouts/Layout.astro'; import {getSystemSettings} from '../../lib/settings'; const settings=await getSystemSettings(); const error=Astro.url.searchParams.get('error'); const message=Astro.url.searchParams.get('message');
 ---
 <Layout title="スタッフ登録"><section class="panel"><h1>スタッフ登録</h1>{error&&<div class="notice">{error}</div>}{message&&<div class="notice">{message}</div>}<p class="muted">施設スタッフとして登録します。登録には施設から案内されたスタッフ登録コードが必要です。</p><form method="post" action="/api/staff/signup" class="formgrid"><div class="field"><label>氏名</label><input name="display_name" required></div><div class="field"><label>メールアドレス</label><input name="email" type="email" required></div><div class="field"><label>電話番号</label><input name="phone"></div><div class="field"><label>パスワード（{settings.password_min_length}文字以上）</label><input name="password" type="password" minlength={settings.password_min_length} required></div><div class="field full"><label>スタッフ登録コード</label><input name="staff_code" required></div><div class="field full"><button class="btn">スタッフとして登録</button></div></form></section></Layout>

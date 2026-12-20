@@ -1,4 +1,5 @@
 ---
+export const prerender = false;
 import Layout from '../../../layouts/Layout.astro'; import {requireAdmin,serviceClient} from '../../../lib/supabase'; import {formatJstDateTime} from '../../../lib/settings';
 const a=await requireAdmin(Astro.cookies,Astro.request); if(!a.ok)return Astro.redirect('/auth/signin');
 const id=Astro.url.searchParams.get('id')||''; const svc=serviceClient(); const {data:profile}=await svc.from('profiles').select('member_code,display_name,email,phone,birth_date,guardian_name,guardian_phone,region,role,created_at').eq('id',id).single(); if(!profile)return new Response('会員が見つかりません',{status:404});

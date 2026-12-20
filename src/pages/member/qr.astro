@@ -1,4 +1,5 @@
 ---
+export const prerender = false;
 import Layout from '../../layouts/Layout.astro'; import {verifyMemberQrToken, getProfileByMemberCode, getChildByMemberCode} from '../../lib/member';
 import {requireStaff} from '../../lib/supabase';
 const auth=await requireStaff(Astro.cookies,Astro.request);if(!auth.ok)return Astro.redirect('/auth/signin');

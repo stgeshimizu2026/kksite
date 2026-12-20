@@ -1,4 +1,5 @@
 ---
+export const prerender = false;
 import Layout from '../../layouts/Layout.astro';import {requireAdmin} from '../../lib/supabase';import {formatJstDateTime,formatJstDateTimeInput} from '../../lib/settings';import {getManagementEvents,applicationTypeLabel} from '../../lib/events';
 const auth=await requireAdmin(Astro.cookies,Astro.request);if(!auth.ok)return Astro.redirect('/auth/signin');let events:any[]=[];try{events=await getManagementEvents()}catch{}
 const p=Astro.url.searchParams;const eventDateFrom=p.get('event_date_from')||'',eventDateTo=p.get('event_date_to')||'',createdDateFrom=p.get('created_date_from')||'',createdDateTo=p.get('created_date_to')||'';const dt=(v:any)=>v?formatJstDateTimeInput(v):'';const day=(v:any)=>v?formatJstDateTime(v).slice(0,10).replaceAll('/','-'):'';

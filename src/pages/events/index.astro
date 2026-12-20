@@ -1,4 +1,5 @@
 ---
+export const prerender = false;
 import {formatJstDateTime} from '../../lib/settings';
 import Layout from '../../layouts/Layout.astro'; import {getEvents, applicationRequired, applicationTypeLabel} from '../../lib/events';
 let events=[]; const now=Date.now(); try{events=await getEvents(); events=events.filter(e=>{ const end=e.event_end || e.event_date; return !end || new Date(end).getTime() >= now; });}catch(e){console.error(e)}

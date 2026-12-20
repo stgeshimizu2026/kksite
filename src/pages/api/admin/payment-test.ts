@@ -1,3 +1,4 @@
+export const prerender = false;
 import type {APIRoute} from 'astro';
 import {requireAdmin,serviceClient} from '../../../lib/supabase';
 export const POST:APIRoute=async({request,cookies,redirect})=>{

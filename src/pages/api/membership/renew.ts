@@ -1,3 +1,4 @@
+export const prerender = false;
 import type { APIRoute } from 'astro';
 import { supabaseServer, serviceClient } from '../../../lib/supabase';
 import { canRenew, renewedExpiration, getSystemSettings, daysUntilDate } from '../../../lib/settings';
