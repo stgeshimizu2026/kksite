@@ -1,0 +1,29 @@
+{
+  "name": "children-event-member-site",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "@astrojs/vercel": "11.0.10",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.116.0",
+    "astro": "7.3.3",
+    "papaparse": "5.5.3",
+    "qrcode": "1.5.4",
+    "jsqr": "1.4.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.4",
+    "typescript": "5.8.3",
+    "@types/qrcode": "1.5.5"
+  }
+}
