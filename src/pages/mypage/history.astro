@@ -1,5 +1,4 @@
 ---
-export const prerender = false;
 import {formatJstDateTime} from '../../lib/settings';
 import Layout from '../../layouts/Layout.astro';
 import { supabaseServer, serviceClient } from '../../lib/supabase';
@@ -43,6 +42,6 @@ function statusLabel(status: string, eventType?: string){
     {!visits?.length?<p>来館履歴はありません。</p>:<table class="table"><thead><tr><th>来館日</th><th>来館者</th><th>イベント</th><th>開催日</th><th>受付日時</th><th>受付方法</th></tr></thead><tbody>{visits.map(v=>{const ev=v.event_id?visitEventMap.get(v.event_id):null;const visitor=v.child_id?(visitChildMap.get(v.child_id)||'子ども'):(p?.display_name||'本人');return <tr><td>{v.visit_date}</td><td>{visitor}</td><td>{ev?.title||'施設来館'}</td><td>{ev?.event_date?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ev.event_date)):''}</td><td>{jst(v.scanned_at)}</td><td>{v.scan_type==='child_qr'?'子どもQR':v.scan_type==='member_qr'?'本人QR':'会員ID検索'}</td></tr>})}</tbody></table>}
     <h2 style="margin-top:24px">イベント利用履歴</h2>
     {!eventRows.length?<p>利用履歴はありません。</p>:<table class="table"><thead><tr><th>イベント名</th><th>開催日</th><th>参加者</th><th>状態</th><th>申請日時</th></tr></thead><tbody>{eventRows.map(({a,event,participant})=><tr><td>{event?.title||'イベント情報を取得できません'}</td><td>{event?.event_date?formatJstDateTime(event.event_date):''}</td><td>{participant}</td><td>{statusLabel(a.status,event?.application_type)}</td><td>{formatJstDateTime(a.applied_at)}</td></tr>)}</tbody></table>}
-    <p><a class="btn secondary" href="/mypage">会員メニューへ</a></p>
+    <p><a class="btn secondary" href="/mypage">会員ページへ</a></p>
   </section>
 </Layout>

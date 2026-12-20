@@ -1,4 +1,3 @@
-export const prerender = false;
 import type { APIRoute } from 'astro';
 import { supabaseServer, serviceClient } from '../../lib/supabase';
 import { getPublicEvent, applicationRequired, hasTargetRestriction } from '../../lib/events';
@@ -21,7 +20,6 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   const eventId = String(f.get('event_id') || '').trim();
   const rawChildId = String(f.get('child_id') || '').trim();
   const childId = rawChildId === 'self' ? '' : rawChildId;
-  if (childId) return new Response('本人のアカウントで申し込んでください。',{status:403});
   if (!eventId) return new Response('イベントを指定してください。', { status: 400 });
 
   let event: any;
@@ -30,8 +28,6 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   } catch {
     return new Response('このイベントは現在公開されていないため、参加申請できません。', { status: 400 });
   }
-  if (!event) return new Response('公開イベントがありません。',{status:404});
-  if (event.price > 0 && event.payment_method === 'online') return new Response('オンライン決済は接続試験中です。申込はまだ確定できません。',{status:503});
   if (!applicationRequired(event)) return new Response('このイベントは申込不要です。', { status: 400 });
   const eventDateText = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(event.event_date ? new Date(event.event_date) : new Date());
   const settings = await getSystemSettings();

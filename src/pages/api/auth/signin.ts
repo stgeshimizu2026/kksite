@@ -1,4 +1,3 @@
-export const prerender = false;
 import type { APIRoute } from 'astro';
 import { serviceClient, supabaseServer } from '../../../lib/supabase';
 import {logByUserId} from '../../../lib/audit';
@@ -42,7 +41,5 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     return redirect('/auth/signin?error='+encodeURIComponent(`有効期限が切れてから${settings.login_grace_days}日を経過しているためログインできません。`)+'&renew=1');
   }
   await logByUserId(signedInUser.id,{action:'login',targetType:'profile'});
-  if (signedProfile?.role === 'founder' || signedProfile?.role === 'admin') return redirect('/admin');
-  if (signedProfile?.role === 'staff') return redirect('/staff');
   return redirect('/mypage');
 };

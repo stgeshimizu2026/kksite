@@ -1,4 +1,3 @@
-export const prerender = false;
 import type { APIRoute } from 'astro';
 import {supabaseServer,serviceClient} from '../../../lib/supabase';
 import {getSystemSettings,jstYearMonth} from '../../../lib/settings';
@@ -17,7 +16,6 @@ export const POST:APIRoute=async({request,cookies})=>{
   if(!programId)return new Response('番組を指定してください。',{status:400});
   const includeSelf=String(f.get('include_self')||'')==='1';
   const childIds=[...new Set(f.getAll('child_id').map(v=>String(v).trim()).filter(Boolean))];
-  if(childIds.length) return new Response('本人のアカウントで予約してください。',{status:403});
   if(!includeSelf&&childIds.length===0)return new Response('参加者を1人以上選択してください。',{status:400});
 
   // 事前チェックは画面表示と同じ日本時間の月を基準にする。最終判定はDB RPCで原子的に行う。

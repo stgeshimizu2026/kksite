@@ -1,5 +1,4 @@
 ---
-export const prerender = false;
 import Layout from '../../../layouts/Layout.astro';
 import { supabaseServer, serviceClient } from '../../../lib/supabase';
 
@@ -9,7 +8,7 @@ if(!user)return Astro.redirect('/auth/signin');
 
 // 会員自身の情報をサーバー側で取得して、編集画面の初期値に設定する。
 const service=serviceClient();
-const {data:profile}=await service.from('profiles').select('display_name,phone,region,birth_date,guardian_name,guardian_phone,role').eq('auth_user_id',user.id).single();
+const {data:profile}=await service.from('profiles').select('display_name,phone,region').eq('auth_user_id',user.id).single();
 ---
 <Layout title="会員情報編集">
 <section class="panel">
@@ -18,9 +17,6 @@ const {data:profile}=await service.from('profiles').select('display_name,phone,r
   <div class="field"><label>氏名</label><input name="display_name" value={profile?.display_name||''} required></div>
   <div class="field"><label>メール</label><input value={user.email||''} disabled></div>
   <div class="field"><label>電話番号</label><input name="phone" value={profile?.phone||''}></div>
-  <div class="field"><label>生年月日</label><input type="date" name="birth_date" value={profile?.birth_date||''} required={profile?.role==='member'}></div>
-  <div class="field"><label>保護者名 <span id="guardian-name-required" class="badge orange" hidden>必須</span></label><input name="guardian_name" value={profile?.guardian_name||''}><small class="muted">中学生以下の場合は必須です。</small></div>
-  <div class="field"><label>保護者の連絡先 <span id="guardian-phone-required" class="badge orange" hidden>必須</span></label><input name="guardian_phone" value={profile?.guardian_phone||''}><small class="muted">中学生以下の場合は必須です。</small></div>
   <div class="field"><label>地域</label><input name="region" value={profile?.region||''}></div>
   <div class="field full">
     <button class="btn" type="submit">更新する</button>
@@ -29,30 +25,3 @@ const {data:profile}=await service.from('profiles').select('display_name,phone,r
 </form>
 </section>
 </Layout>
-<script>
-  const birth = document.querySelector('input[name="birth_date"]');
-  const guardianName = document.querySelector('input[name="guardian_name"]');
-  const guardianPhone = document.querySelector('input[name="guardian_phone"]');
-  const nameBadge = document.getElementById('guardian-name-required');
-  const phoneBadge = document.getElementById('guardian-phone-required');
-  const isJuniorHighOrYounger = (value) => {
-    if (!value) return false;
-    const [y,m,d] = value.split('-').map(Number);
-    if (!y || !m || !d) return false;
-    const today = new Date();
-    const schoolYear = today < new Date(today.getFullYear(),3,1) ? today.getFullYear()-1 : today.getFullYear();
-    const cutoff = new Date(schoolYear,3,1);
-    let age = cutoff.getFullYear() - y;
-    if (!(m < 4 || (m === 4 && d === 1))) age--;
-    return age <= 15;
-  };
-  const sync = () => {
-    const required = isJuniorHighOrYounger(birth?.value || '');
-    if (guardianName) guardianName.required = required;
-    if (guardianPhone) guardianPhone.required = required;
-    if (nameBadge) nameBadge.hidden = !required;
-    if (phoneBadge) phoneBadge.hidden = !required;
-  };
-  birth?.addEventListener('change', sync);
-  sync();
-</script>

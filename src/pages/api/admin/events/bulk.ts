@@ -1,4 +1,3 @@
-export const prerender = false;
 import type {APIRoute} from 'astro';import {requireAdmin,serviceClient} from '../../../../lib/supabase';import {logAction} from '../../../../lib/audit';import {toJstIsoFromLocalInput} from '../../../../lib/settings';
 function parseCsv(text:string){text=text.replace(/^\uFEFF/,'');const rows:string[][]=[];let row:string[]=[],cell='',quoted=false;for(let i=0;i<text.length;i++){const ch=text[i],next=text[i+1];if(quoted){if(ch==='"'&&next==='"'){cell+='"';i++;}else if(ch==='"')quoted=false;else cell+=ch;}else if(ch==='"')quoted=true;else if(ch===','){row.push(cell);cell='';}else if(ch==='\n'){row.push(cell.replace(/\r$/,''));cell='';if(row.some(x=>x.trim()))rows.push(row);row=[];}else cell+=ch;}row.push(cell);if(row.some(x=>x.trim()))rows.push(row);return rows}
 const val=(row:string[],h:string[])=>{const i=h.indexOf(h.find(x=>x.trim()===h.find(y=>y.trim()===x)?.trim())||'');return i>=0?row[i]||'':''};

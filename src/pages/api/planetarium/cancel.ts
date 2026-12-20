@@ -1,4 +1,3 @@
-export const prerender = false;
 import type {APIRoute} from 'astro';
 import {supabaseServer,serviceClient} from '../../../lib/supabase';
 import {logAction} from '../../../lib/audit';

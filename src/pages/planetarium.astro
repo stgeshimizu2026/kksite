@@ -1,5 +1,4 @@
 ---
-export const prerender = false;
 import Layout from '../layouts/Layout.astro';
 import { supabaseServer, serviceClient } from '../lib/supabase';
 
@@ -58,7 +57,7 @@ function started(p: any) {
     <p class="muted">PLANETARIUM</p>
     <h1>プラネタリウム番組</h1>
     <p>1日に申し込めるのは1番組までです。予約可能数0の番組は貸切上映です。</p>
-    <a class="btn secondary" href="/mypage">会員メニューへ</a>
+    <a class="btn secondary" href="/mypage">会員ページへ</a>
   </section>
 
   <div class="grid">

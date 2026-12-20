@@ -1,9 +1,7 @@
-export const prerender = false;
 import type { APIRoute } from 'astro';
 import { requireAdmin, serviceClient } from '../../../lib/supabase';
 import { getSystemSettings } from '../../../lib/settings';
 import {logAction} from '../../../lib/audit';
-import { validateGuardianFields } from '../../../lib/guardian';
 
 export const POST: APIRoute = async ({request,cookies,redirect}) => {
   const a=await requireAdmin(cookies,request); if(!a.ok)return new Response('Forbidden',{status:a.status});
@@ -12,14 +10,9 @@ export const POST: APIRoute = async ({request,cookies,redirect}) => {
   const password=String(f.get('password')||'');
   const display_name=String(f.get('display_name')||'').trim();
   const phone=String(f.get('phone')||'').trim();
-  const birth_date=String(f.get('birth_date')||'').trim();
-  const guardian_name=String(f.get('guardian_name')||'').trim();
-  const guardian_phone=String(f.get('guardian_phone')||'').trim();
   const region=String(f.get('region')||'').trim();
   const role=String(f.get('role')||'member');
   const settings=await getSystemSettings();
-  const guardianError=role==='member' ? validateGuardianFields(birth_date,guardian_name,guardian_phone) : null;
-  if(guardianError)return new Response(guardianError,{status:400});
   if(password.length<settings.password_min_length)return new Response(`パスワードは${settings.password_min_length}文字以上で入力してください。`,{status:400});
   if(!['member','staff','admin','founder'].includes(role))return new Response('権限が不正です。',{status:400});
   if(role==='founder') {
@@ -32,9 +25,9 @@ export const POST: APIRoute = async ({request,cookies,redirect}) => {
   const svc=serviceClient();
   const {data:dup}=await svc.from('profiles').select('id').ilike('email',email).maybeSingle();
   if(dup)return new Response('このメールアドレスは既に登録されています。',{status:400});
-  const {data,error}=await svc.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{display_name,phone,region,birth_date,guardian_name,guardian_phone}});
+  const {data,error}=await svc.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{display_name,phone,region}});
   if(error||!data.user)return new Response(error?.message||'create failed',{status:400});
-  const {error:pe}=await svc.from('profiles').update({display_name,phone,region,birth_date,guardian_name:guardian_name||null,guardian_phone:guardian_phone||null,role}).eq('auth_user_id',data.user.id);
+  const {error:pe}=await svc.from('profiles').update({display_name,phone,region,role}).eq('auth_user_id',data.user.id);
   if(pe)return new Response(pe.message,{status:400});
   const {data:created}=await svc.from('profiles').select('id,member_code').eq('auth_user_id',data.user.id).maybeSingle();
   await logAction({actorProfileId:a.profile.id,actorMemberCode:a.profile.member_code,actorRole:a.profile.role,action:'admin_member_create',targetType:'profile',targetId:created?.id,targetMemberCode:created?.member_code,summary:`role=${role}`});

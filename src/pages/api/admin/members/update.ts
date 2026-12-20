@@ -1,8 +1,6 @@
-export const prerender = false;
 import type { APIRoute } from 'astro';
 import { requireAdmin, serviceClient } from '../../../../lib/supabase';
 import {logAction} from '../../../../lib/audit';
-import { validateGuardianFields } from '../../../../lib/guardian';
 
 export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   const a = await requireAdmin(cookies, request);
@@ -13,14 +11,9 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   const email = String(f.get('email') || '').trim();
   const display_name = String(f.get('display_name') || '').trim();
   const phone = String(f.get('phone') || '');
-  const birth_date = String(f.get('birth_date') || '').trim();
-  const guardian_name = String(f.get('guardian_name') || '').trim();
-  const guardian_phone = String(f.get('guardian_phone') || '').trim();
   const region = String(f.get('region') || '');
   const role = String(f.get('role') || 'member');
   const newPassword=String(f.get('new_password')||'');
-  const guardianError=role==='member' ? validateGuardianFields(birth_date,guardian_name,guardian_phone) : null;
-  if(guardianError)return new Response(guardianError,{status:400});
   if(!['member','staff','admin','founder'].includes(role)) return new Response('権限が不正です。',{status:400});
   const { data: currentMember } = await svc.from('profiles').select('role').eq('id', id).maybeSingle();
   if(role==='founder') {
@@ -38,7 +31,7 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   if (profileError || !p) return new Response(profileError?.message || 'member not found', { status: 404 });
   if (p.auth_user_id === a.user.id && role !== 'admin') return new Response('自分自身の管理者権限はこの画面から外せません。', { status: 400 });
 
-  const { error } = await svc.from('profiles').update({ display_name, email, phone, birth_date:birth_date||null, guardian_name:guardian_name||null, guardian_phone:guardian_phone||null, region, role, expires_at, updated_at: new Date().toISOString() }).eq('id', id);
+  const { error } = await svc.from('profiles').update({ display_name, email, phone, region, role, expires_at, updated_at: new Date().toISOString() }).eq('id', id);
   if (error) return new Response(error.message, { status: 400 });
 
   if(newPassword){
@@ -51,7 +44,7 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
 
   const { error: authError } = await svc.auth.admin.updateUserById(p.auth_user_id, {
     email,
-    user_metadata: { display_name, phone, region, birth_date, guardian_name, guardian_phone }
+    user_metadata: { display_name, phone, region }
   });
   if (authError) return new Response(authError.message, { status: 400 });
 

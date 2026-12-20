@@ -1,4 +1,3 @@
-export const prerender = false;
 import type { APIRoute } from 'astro';
 import { requireAdmin, serviceClient } from '../../../../../lib/supabase';
 import { expirationFromRegistration, newRandomMemberCode } from '../../../../../lib/settings';

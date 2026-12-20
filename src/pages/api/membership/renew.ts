@@ -1,4 +1,3 @@
-export const prerender = false;
 import type { APIRoute } from 'astro';
 import { supabaseServer, serviceClient } from '../../../lib/supabase';
 import { canRenew, renewedExpiration, getSystemSettings, daysUntilDate } from '../../../lib/settings';
@@ -13,14 +12,14 @@ export const POST: APIRoute = async ({request,cookies,redirect}) => {
     const {data:c}=await svc.from('children').select('id,name,expires_at').eq('id',childId).eq('profile_id',p.id).maybeSingle();
     if(!c)return new Response('子ども会員が見つかりません。',{status:404});
     const days=daysUntilDate(c.expires_at);
-    if(!canRenew(c.expires_at,settings.membership_renewal_notice_days))return new Response('現在は子ども会員を更新できる期間ではありません。',{status:400});
+    if(!canRenew(c.expires_at,settings.membership_renewal_notice_days)||days===null||days>settings.membership_renewal_notice_days)return new Response('現在は子ども会員を更新できる期間ではありません。',{status:400});
     const expires=renewedExpiration(new Date()); const {error}=await svc.from('children').update({expires_at:expires,updated_at:new Date().toISOString()}).eq('id',c.id).eq('profile_id',p.id);
     if(error)return new Response(error.message,{status:400});
     await logAction({actorProfileId:p.id,action:'child_membership_renew',targetType:'child',targetId:c.id,summary:`expires_at=${expires}`});
     return redirect('/mypage?renewed_child=1');
   }
   const days=daysUntilDate(p.expires_at);
-  if(!canRenew(p.expires_at, settings.membership_renewal_notice_days))return new Response('現在は会員更新できる期間ではありません。',{status:400});
+  if(!canRenew(p.expires_at, settings.membership_renewal_notice_days) || days===null || days>settings.membership_renewal_notice_days)return new Response('現在は会員更新できる期間ではありません。',{status:400});
   const expires=renewedExpiration(new Date()); const {error}=await svc.from('profiles').update({expires_at:expires,updated_at:new Date().toISOString()}).eq('id',p.id);
   if(error)return new Response(error.message,{status:400});
   await logAction({actorProfileId:p.id,action:'membership_renew',targetType:'profile',targetId:p.id,summary:`expires_at=${expires}`});

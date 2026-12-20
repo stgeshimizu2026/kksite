@@ -1,4 +1,3 @@
-export const prerender = false;
 import type { APIRoute } from 'astro';
 import { serviceClient, supabaseServer } from '../../../lib/supabase';
 import { getSystemSettings, getStaffRegistrationCode } from '../../../lib/settings';

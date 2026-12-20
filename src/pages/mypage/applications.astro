@@ -1,5 +1,4 @@
 ---
-export const prerender = false;
 import {formatJstDateTime} from '../../lib/settings';
 import Layout from '../../layouts/Layout.astro';
 import { supabaseServer, serviceClient } from '../../lib/supabase';
@@ -62,6 +61,6 @@ function statusLabel(status: string, eventType?: string, outsideExpiry=false) {
         </tr>)}</tbody>
       </table>
     }
-    <p><a class="btn secondary" href="/mypage">会員メニューへ</a></p>
+    <p><a class="btn secondary" href="/mypage">会員ページへ</a></p>
   </section>
 </Layout>

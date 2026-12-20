@@ -1,8 +1,6 @@
-export const prerender = false;
 import type { APIRoute } from 'astro';
 import { supabaseServer, serviceClient } from '../../../lib/supabase';
 import {logAction} from '../../../lib/audit';
-import { validateGuardianFields } from '../../../lib/guardian';
 
 export const POST:APIRoute=async({request,cookies,redirect})=>{
   const sb=supabaseServer(cookies,request);
@@ -11,18 +9,9 @@ export const POST:APIRoute=async({request,cookies,redirect})=>{
 
   const f=await request.formData();
   const service=serviceClient();
-  const birthDate=String(f.get('birth_date')||'').trim();
-  const guardianName=String(f.get('guardian_name')||'').trim();
-  const guardianPhone=String(f.get('guardian_phone')||'').trim();
-  const {data:current}=await service.from('profiles').select('role').eq('auth_user_id',user.id).maybeSingle();
-  const validationError=current?.role==='member' ? validateGuardianFields(birthDate,guardianName,guardianPhone) : null;
-  if(validationError)return new Response(validationError,{status:400});
   const {error}=await service.from('profiles').update({
     display_name:String(f.get('display_name')||''),
     phone:String(f.get('phone')||''),
-    birth_date:birthDate||null,
-    guardian_name:guardianName||null,
-    guardian_phone:guardianPhone||null,
     region:String(f.get('region')||''),
     updated_at:new Date().toISOString()
   }).eq('auth_user_id',user.id);

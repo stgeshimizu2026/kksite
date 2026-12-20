@@ -1,9 +1,7 @@
-export const prerender = false;
 import type { APIRoute } from 'astro';
 import { serviceClient, supabaseServer } from '../../../lib/supabase';
 import {logAction} from '../../../lib/audit';
 import { getSystemSettings, expirationFromRegistration, newRandomMemberCode } from '../../../lib/settings';
-import { validateGuardianFields } from '../../../lib/guardian';
 
 function errorRedirect(message: string) {
   return `/auth/signup?error=${encodeURIComponent(message)}`;
@@ -17,9 +15,6 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   const password = String(f.get('password') || '');
   const displayName = String(f.get('display_name') || '').trim();
   const phone = String(f.get('phone') || '').trim();
-  const birthDate = String(f.get('birth_date') || '').trim();
-  const guardianName = String(f.get('guardian_name') || '').trim();
-  const guardianPhone = String(f.get('guardian_phone') || '').trim();
   const region = String(f.get('region') || '').trim();
   const names = f.getAll('child_name').map(String);
   const birthDates = f.getAll('child_birth_date').map(String);
@@ -27,8 +22,6 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
 
   const settings = await getSystemSettings();
   if (!email || !password || !displayName) return redirect(errorRedirect('氏名、メールアドレス、パスワードは必須です。'));
-  const guardianError = validateGuardianFields(birthDate, guardianName, guardianPhone);
-  if (guardianError) return redirect(errorRedirect(guardianError));
   if (password.length < settings.password_min_length) return redirect(errorRedirect(`パスワードは${settings.password_min_length}文字以上で入力してください。`));
 
   // 画面上の事前チェック。Authだけでなくprofilesも確認する。
@@ -38,7 +31,7 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   const { data, error } = await sb.auth.signUp({
     email,
     password,
-    options: { data: { display_name: displayName, phone, region, birth_date: birthDate, guardian_name: guardianName, guardian_phone: guardianPhone } }
+    options: { data: { display_name: displayName, phone, region } }
   });
   if (error) {
     const message = /already|registered|exists/i.test(error.message)
@@ -62,20 +55,16 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     const { data: group, error: groupError } = await service.from('family_groups').insert({ group_code: groupCode }).select('id').single();
     if (groupError || !group) return redirect(errorRedirect(`会員情報の作成に失敗しました: ${groupError?.message || '家族グループを作成できませんでした'}`));
     const { data: created, error: profileError } = await service.from('profiles').insert({
-      auth_user_id: data.user.id, email, display_name: displayName, phone, birth_date: birthDate, guardian_name: guardianName || null, guardian_phone: guardianPhone || null, region,
+      auth_user_id: data.user.id, email, display_name: displayName, phone, region,
       member_code: memberCode, family_group_id: group.id, expires_at: expirationFromRegistration(new Date())
     }).select('id,family_group_id,member_code').single();
     if (profileError || !created) return redirect(errorRedirect(`会員情報の作成に失敗しました: ${profileError?.message || 'profile not found'}`));
     await service.from('family_groups').update({ owner_profile_id: created.id }).eq('id', group.id);
     profile = created;
-  } else {
-    const { error: profileUpdateError } = await service.from('profiles').update({ birth_date: birthDate, guardian_name: guardianName || null, guardian_phone: guardianPhone || null, phone, region, display_name: displayName, updated_at: new Date().toISOString() }).eq('id', profile.id);
-    if (profileUpdateError) return redirect(errorRedirect(`会員情報の保存に失敗しました: ${profileUpdateError.message}`));
-    if (!profile.member_code) {
+  } else if (!profile.member_code) {
     const memberCode = newRandomMemberCode();
     const { data: updated } = await service.from('profiles').update({ member_code: memberCode }).eq('id', profile.id).select('id,family_group_id,member_code').single();
-      if (updated) profile = updated;
-    }
+    if (updated) profile = updated;
   }
 
   if (children.length && profile) {

@@ -1,5 +1,4 @@
 ---
-export const prerender = false;
 import Layout from '../../layouts/Layout.astro'; import {requireStaff,serviceClient} from '../../lib/supabase'; import {getEvent} from '../../lib/events';
 const a=await requireStaff(Astro.cookies,Astro.request); if(!a.ok)return Astro.redirect('/auth/signin');
 const date=Astro.url.searchParams.get('date')||''; const q=(Astro.url.searchParams.get('q')||'').trim(); const svc=serviceClient();

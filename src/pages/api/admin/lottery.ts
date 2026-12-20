@@ -1,4 +1,3 @@
-export const prerender = false;
 import {logAction} from '../../../lib/audit';
 import type {APIRoute} from 'astro';
 import {requireAdmin,serviceClient} from '../../../lib/supabase';

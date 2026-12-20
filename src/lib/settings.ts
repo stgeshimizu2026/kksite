@@ -1,11 +1,11 @@
 import { serviceClient } from './supabase';
 
 export const DEFAULT_SETTINGS = {
-  membership_renewal_notice_days: 60,
+  membership_renewal_notice_days: 30,
   monthly_event_limit: 3,
-  monthly_planetarium_limit: 31,
+  monthly_planetarium_limit: 3,
   password_min_length: 8,
-  login_grace_days: 0,
+  login_grace_days: 30,
 };
 
 export async function getStaffRegistrationCode() {
@@ -69,9 +69,10 @@ export function canRenew(expiresAt: string | null | undefined, noticeDays = 30) 
   const days = daysUntilDate(expiresAt);
   if (days === null) return false;
   const [y,m,d] = expiresAt.slice(0,10).split('-').map(Number);
-  const start = new Date(Date.UTC(y,m-2,1)).toISOString().slice(0,10);
+  const renewalCutoff = new Date(Date.UTC(y, m + 1, 0)); // 有効期限の翌月末日
+  const cutoffText = renewalCutoff.toISOString().slice(0,10);
   const today = jstDateString(new Date());
-  return today >= start && today <= expiresAt.slice(0,10);
+  return days <= noticeDays && today <= cutoffText;
 }
 
 export function renewedExpiration(today = new Date()) {
@@ -83,7 +84,7 @@ export function formatJstDateTime(value: string | Date) {
   return new Intl.DateTimeFormat('ja-JP', {timeZone:'Asia/Tokyo', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit'}).format(d);
 }
 
-export function expiredBeyondGrace(expiresAt: string | null | undefined, graceDays = 0) {
+export function expiredBeyondGrace(expiresAt: string | null | undefined, graceDays = 30) {
   if (!expiresAt) return false;
   const days = daysUntilDate(expiresAt);
   return days !== null && days < -graceDays;
