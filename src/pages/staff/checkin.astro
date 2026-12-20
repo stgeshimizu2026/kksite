@@ -1,0 +1,46 @@
+---
+import Layout from '../../layouts/Layout.astro'; import {requireStaff} from '../../lib/supabase'; const a=await requireStaff(Astro.cookies,Astro.request); if(!a.ok)return Astro.redirect('/auth/signin');
+---
+<Layout title="QR来館受付"><section class="panel"><h1>来館受付</h1><p class="muted">スマートフォンでは「カメラを起動」を押してQRコードを読み取れます。QRがない場合は会員IDまたはメールアドレスで検索できます。</p><div id="result" class="notice">対象者を確認してください。</div><video id="video" playsinline muted autoplay style="width:100%;max-width:520px;border-radius:12px;background:#000"></video><canvas id="canvas" hidden></canvas><div class="row" style="margin-top:12px"><button class="btn" id="start" type="button">カメラを起動</button><button class="btn secondary" id="stop" type="button">停止</button></div><p class="small muted">※カメラ利用にはHTTPSとブラウザのカメラ許可が必要です。</p><hr style="margin:24px 0"><h2>QRがない場合</h2><form id="search" class="formgrid"><div class="field"><label>会員ID</label><input id="memberCode" placeholder="A-12345"></div><div class="field"><label>メールアドレス</label><input id="email" type="email" placeholder="example@example.com"></div><div class="field full"><button class="btn" type="submit">対象者を検索</button></div></form><section id="person" class="panel hidden" style="margin-top:18px"></section></section>
+<script>
+import jsQR from 'jsqr';
+const video=document.getElementById('video'); const canvas=document.getElementById('canvas'); const result=document.getElementById('result'); const person=document.getElementById('person'); const ctx=canvas.getContext('2d',{willReadFrequently:true}); let stream=null,timer=null,busy=false;
+const esc=s=>String(s??'').replace(/[&<>\"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+function tokenFrom(raw){try{const u=new URL(raw,location.origin);return u.searchParams.get('token')||raw}catch{return raw}}
+function render(j){person.classList.remove('hidden'); const p=j.profile; let subjectName=j.subjectName||p.display_name; let h=`<h2>${esc(subjectName)} 様</h2><p>${j._subject?.kind==='child'?'子ども会員ID':'会員ID'}：<b>${esc(j._subject?.code||p.member_code)}</b>${j._subject?.kind!=='child'?`<br>メール：${esc(p.email||'')}`:''}</p>`; h+=`<h3>本日の予約</h3>`; h+=j.todayReservations?.length?'<ul>'+j.todayReservations.map(x=>`<li>${esc(x.title)}（${esc(x.child_name)}） <span class="badge">${esc(x.status)}</span></li>`).join('')+'</ul>':'<p class="muted">本日の予約はありません。</p>'; h+=`<h3>参加できるイベント</h3>`; h+=j.eligibleEvents?.length?'<ul>'+j.eligibleEvents.map(x=>`<li><b>${esc(x.title)}</b> — ${new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(x.event_date))}（${esc(x.application_type)}）${x.applied?' <span class="badge green">申込済み</span>':''}</li>`).join('')+'</ul>':'<p class="muted">現在、参加対象となる申込イベントはありません。</p>'; h+=`<div class="row" style="margin-top:16px"><button class="btn" id="checkin" type="button">この対象者を来館受付する</button></div>`; person.innerHTML=h; document.getElementById('checkin').onclick=()=>record({...j._lookup,record:true},true);}
+async function record(body,show=false){if(busy)return;busy=true;result.textContent='確認中…';try{const r=await fetch('/api/staff/checkin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok||!j.ok){result.textContent=j.message||'処理に失敗しました。';return} j._lookup=body; if(j.log){ result.className='notice green'; result.textContent=`${j.subjectName||j.profile.display_name} 様の来館受付が完了しました。`; const b=document.getElementById('checkin'); if(b){b.textContent='受付済み'; b.disabled=true;} } else { render(j); result.className='notice'; result.textContent=`${j.subjectName||j.profile.display_name} 様を確認しました。内容を確認して「この対象者を来館受付する」を押してください。`; } }catch(e){result.textContent='通信に失敗しました。';}finally{busy=false}}
+async function start(){
+  if(!window.isSecureContext){result.className='notice';result.textContent='カメラはHTTPS接続でのみ利用できます。Vercelの https:// のURLで開いてください。';return}
+  if(!navigator.mediaDevices||typeof navigator.mediaDevices.getUserMedia!=='function'){result.className='notice';result.textContent='このブラウザではカメラ機能を利用できません。ChromeまたはSafariの最新版でお試しください。';return}
+  stop();
+  try{
+    result.className='notice';result.textContent='カメラへのアクセスを許可してください。';
+    let constraints={video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false};
+    try{stream=await navigator.mediaDevices.getUserMedia(constraints)}catch(firstError){
+      // facingMode等を受け付けない端末向けに、最小構成で再試行
+      stream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+    }
+    video.srcObject=stream;
+    video.setAttribute('playsinline','true');video.muted=true;video.autoplay=true;
+    await video.play();
+    await new Promise(resolve=>{if(video.videoWidth>0) return resolve(); video.onloadedmetadata=()=>resolve(); setTimeout(resolve,1500);});
+    if(video.videoWidth===0||video.videoHeight===0) throw new Error('CAMERA_NO_VIDEO');
+    result.className='notice green';result.textContent='カメラが起動しました。QRコードを映してください。';
+    timer=setInterval(()=>{
+      if(busy||!stream||video.readyState<2||video.videoWidth===0)return;
+      canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+      ctx.drawImage(video,0,0,canvas.width,canvas.height);
+      const d=ctx.getImageData(0,0,canvas.width,canvas.height);
+      const code=jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});
+      if(code?.data){stop();record({token:tokenFrom(code.data)},false)}
+    },300);
+  }catch(e){
+    const name=e?.name||'';
+    const message=name==='NotAllowedError'?'カメラの使用が拒否されています。ブラウザのサイト設定でカメラを「許可」にしてください。':name==='NotFoundError'?'カメラが見つかりません。端末のカメラを確認してください。':name==='NotReadableError'?'カメラが他のアプリで使用中です。カメラを使用しているアプリを閉じてください。':name==='SecurityError'?'ブラウザのセキュリティ設定によりカメラを利用できません。HTTPSで開いてください。':e?.message==='CAMERA_NO_VIDEO'?'カメラは許可されましたが映像を取得できませんでした。ページを再読み込みして再度お試しください。':'カメラを起動できませんでした。ブラウザのカメラ権限を確認してください。';
+    result.className='notice';result.textContent=message;stop();
+  }
+}
+
+function stop(){if(timer)clearInterval(timer);timer=null;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null}
+document.getElementById('start').onclick=start;document.getElementById('stop').onclick=stop;document.getElementById('search').addEventListener('submit',e=>{e.preventDefault();const memberCode=document.getElementById('memberCode').value.trim();const email=document.getElementById('email').value.trim();if(!memberCode&&!email){result.textContent='会員IDまたはメールアドレスを入力してください。';return}record({memberCode,email},false)});
+</script></Layout>

@@ -1,0 +1,19 @@
+---
+import Layout from '../../layouts/Layout.astro';
+const error=Astro.url.searchParams.get('error');
+const message=Astro.url.searchParams.get('message');
+---
+<Layout title="会員更新">
+<section class="panel" style="max-width:680px;margin:auto">
+<h1>会員更新</h1>
+{error&&<div class="notice" style="margin-bottom:16px">{error}</div>}
+{message&&<div class="notice green" style="margin-bottom:16px">{message}</div>}
+<p>有効期限が切れてログインできない場合は、会員IDまたはメールアドレスと現在のパスワードで本人確認を行って更新できます。</p>
+<form method="post" action="/api/auth/renew" class="formgrid">
+<div class="field full"><label>会員IDまたはメールアドレス</label><input name="identifier" autocomplete="username" required></div>
+<div class="field full"><label>現在のパスワード</label><input type="password" name="password" autocomplete="current-password" required></div>
+<div class="field full"><button class="btn">会員を更新する</button> <a class="btn secondary" href="/auth/signin">ログインへ戻る</a></div>
+</form>
+<p class="muted small">更新できる期間は、従来の会員更新ルール（有効期限前30日～有効期限翌月末）に従います。</p>
+</section>
+</Layout>

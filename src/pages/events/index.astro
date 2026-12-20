@@ -1,0 +1,6 @@
+---
+import {formatJstDateTime} from '../../lib/settings';
+import Layout from '../../layouts/Layout.astro'; import {getEvents, applicationRequired, applicationTypeLabel} from '../../lib/events';
+let events=[]; const now=Date.now(); try{events=await getEvents(); events=events.filter(e=>{ const end=e.event_end || e.event_date; return !end || new Date(end).getTime() >= now; });}catch(e){console.error(e)}
+---
+<Layout title="イベント一覧"><section class="hero"><p class="muted">EVENTS</p><h1>開催イベント</h1><p>開催予定のイベントをご案内します。</p></section><div class="grid">{events.map(e=><article class="card"><span class="badge">{applicationTypeLabel(e)}</span><h3>{e.title}</h3><p>{e.event_date ? formatJstDateTime(e.event_date):''}</p><p>{e.venue}</p><p>{e.target_text}</p>{(() => { const required=applicationRequired(e); const start=e.application_start?new Date(e.application_start).getTime():null; const end=e.application_end?new Date(e.application_end).getTime():null; const canApply=required&&(!start||now>=start)&&(!end||now<=end); return <a class="btn" href={`/events/${e.id}`}>{canApply?'詳細・参加申請':'詳細'}</a>; })()}</article>)}{events.length===0&&<div class="panel"><p>現在、開催予定のイベントはありません。</p></div>}</div></Layout>

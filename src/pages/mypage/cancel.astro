@@ -1,0 +1,40 @@
+---
+import {formatJstDateTime} from '../../lib/settings';
+import Layout from '../../layouts/Layout.astro';
+import { supabaseServer, serviceClient } from '../../lib/supabase';
+import { getEvent } from '../../lib/events';
+
+const sb = supabaseServer(Astro.cookies, Astro.request);
+const { data: { user } } = await sb.auth.getUser();
+if (!user) return Astro.redirect('/auth/signin');
+
+const service = serviceClient();
+const { data: p } = await service.from('profiles').select('id,display_name').eq('auth_user_id', user.id).single();
+const { data: children } = p ? await service.from('children').select('id,name').eq('profile_id', p.id) : { data: [] };
+const childMap = new Map((children || []).map(c => [c.id, c.name]));
+const { data: apps } = p
+  ? await service.from('applications').select('*').eq('profile_id', p.id).in('status', ['applied','accepted','lottery','winner','waitlist']).order('applied_at', { ascending: false })
+  : { data: [] };
+const rows = await Promise.all((apps || []).map(async a => ({
+  a,
+  event: await getEvent(a.event_id,{admin:true}),
+  participant: a.child_id ? (childMap.get(a.child_id) || '子ども') : (p?.display_name || '本人')
+})));
+---
+<Layout title="イベント予約キャンセル">
+  <section class="panel">
+    <h1>イベント予約キャンセル</h1>
+    {rows.length === 0 ? <p>キャンセル可能な予約はありません。</p> :
+      <div class="grid">{rows.map(({a,event,participant}) => <article class="card">
+        <h3>{event.title}</h3>
+        <p>参加者：{participant}</p>
+        <p>{event.event_date ? formatJstDateTime(event.event_date) : ''}</p>
+        <form method="post" action="/api/applications/cancel">
+          <input type="hidden" name="id" value={a.id}>
+          <button class="btn danger">この予約をキャンセル</button>
+        </form>
+      </article>)}</div>
+    }
+    <p style="margin-top:18px"><a class="btn secondary" href="/mypage">会員メニューへ</a></p>
+  </section>
+</Layout>

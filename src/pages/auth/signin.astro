@@ -1,0 +1,21 @@
+---
+import Layout from '../../layouts/Layout.astro';
+const error = Astro.url.searchParams.get('error');
+const message = Astro.url.searchParams.get('message');
+const renewal = Astro.url.searchParams.get('renew') === '1';
+---
+<Layout title="ログイン">
+  <section class="panel">
+    <h1>ログイン</h1>
+    {error && <div class="notice" style="margin-bottom:16px">{error}</div>}
+    {message && <div class="notice" style="margin-bottom:16px">{message}</div>}
+    {renewal && <div class="notice" style="margin-bottom:16px"><strong>会員有効期限が切れているためログインできません。</strong><br/>更新可能期間内であれば、会員更新後にログインできます。<div style="margin-top:12px"><a class="btn" href="/auth/renew">会員更新</a></div></div>}
+    <form method="post" action="/api/auth/signin" class="formgrid">
+      <div class="field full"><label>会員IDまたはメールアドレス</label><input name="identifier" autocomplete="username" required></div>
+      <div class="field full"><label>パスワード</label><input type="password" name="password" autocomplete="current-password" required></div>
+      <div class="field full"><button class="btn">ログイン</button></div>
+    </form>
+    <p><a href="/staff/signup" style="color:#fff">スタッフとして登録する</a></p>
+    <p class="muted small">会員IDは会員情報確認画面などに表示される「A-12345」のようなIDです。</p>
+  </section>
+</Layout>

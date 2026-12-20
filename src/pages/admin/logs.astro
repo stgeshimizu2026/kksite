@@ -1,0 +1,16 @@
+---
+import {formatJstDateTime} from '../../lib/settings';
+import Layout from '../../layouts/Layout.astro';
+import {requireAdmin,serviceClient} from '../../lib/supabase';
+const a=await requireAdmin(Astro.cookies,Astro.request);if(!a.ok)return Astro.redirect('/auth/signin');
+const svc=serviceClient(); const q=(Astro.url.searchParams.get('q')||'').trim(); const sort=Astro.url.searchParams.get('sort')||'created_at'; const dir=Astro.url.searchParams.get('dir')==='asc'?'asc':'desc';
+const allowed=['created_at','actor_member_code','actor_role','action','target_type']; const order=allowed.includes(sort)?sort:'created_at';
+let query=svc.from('operation_logs').select('id,actor_member_code,actor_role,action,target_type,target_id,target_member_code,summary,created_at').order(order,{ascending:dir==='asc'}).limit(500);
+if(q) query=query.or(`actor_member_code.ilike.%${q}%,target_member_code.ilike.%${q}%,action.ilike.%${q}%,summary.ilike.%${q}%`);
+const {data:logs}=await query;
+function link(field:string,label:string){const next=sort===field&&dir==='desc'?'asc':'desc';return `?q=${encodeURIComponent(q)}&sort=${field}&dir=${next}`;}
+---
+<Layout title="管理｜更新履歴"><section class="hero"><h1>更新履歴</h1><p>会員・スタッフ・管理者の登録、変更、予約、キャンセル等の操作履歴を確認できます。</p></section>
+<section class="panel"><form method="get" class="formgrid"><div class="field full"><label>会員IDで抽出（操作した会員ID・対象会員ID）</label><input name="q" value={q} placeholder="例：A-12345"></div><div class="field full"><button class="btn">抽出</button> <a class="btn secondary" href="/admin/logs">条件クリア</a></div></form></section>
+<section class="panel" style="margin-top:18px"><p>{logs?.length||0}件</p><div style="overflow:auto"><table class="table"><thead><tr><th><a href={link('created_at','日時')}>日時</a></th><th><a href={link('actor_member_code','操作会員ID')}>操作会員ID</a></th><th><a href={link('actor_role','権限')}>権限</a></th><th><a href={link('action','操作')}>操作</a></th><th><a href={link('target_type','対象')}>対象</a></th><th>対象会員ID</th><th>内容</th></tr></thead><tbody>{(logs||[]).map(l=><tr><td>{formatJstDateTime(l.created_at)}</td><td>{l.actor_member_code||'—'}</td><td>{l.actor_role||'—'}</td><td>{l.action}</td><td>{l.target_type||'—'} {l.target_id||''}</td><td>{l.target_member_code||'—'}</td><td>{l.summary||''}</td></tr>)}</tbody></table></div></section>
+</Layout>

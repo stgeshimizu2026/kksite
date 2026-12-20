@@ -1,0 +1,54 @@
+---
+import {formatJstDateTime} from '../../lib/settings';
+import Layout from '../../layouts/Layout.astro';
+import { getPublicEvent, applicationRequired, applicationTypeLabel, hasTargetRestriction, stripHtml } from '../../lib/events';
+import { supabaseServer, serviceClient } from '../../lib/supabase';
+import { isChildEligible } from '../../lib/eligibility';
+import { getSystemSettings } from '../../lib/settings';
+import { getMonthlyFamilyEventCount } from '../../lib/eventLimits';
+let event:any=null; try { event=await getPublicEvent(Astro.params.id); } catch { return Astro.redirect('/events'); }
+if(!event) return Astro.redirect('/events');
+const sb=supabaseServer(Astro.cookies,Astro.request);
+const {data:{user}}=await sb.auth.getUser();
+const service=serviceClient();
+const {data:profile}=user?await service.from('profiles').select('id,family_group_id,expires_at,role').eq('auth_user_id',user.id).single():{data:null};
+const {data:allChildren}=profile?await service.from('children').select('id,name,birth_date,expires_at').eq('profile_id',profile.id).order('birth_date'): {data:[]};
+const {data:myApplications}=profile?await service.from('applications').select('id,child_id,status').eq('event_id',event.id).eq('profile_id',profile.id).neq('status','cancelled'): {data:[]};
+const settings=await getSystemSettings();
+const monthlyEventCount=profile?await getMonthlyFamilyEventCount(profile.id,profile.family_group_id):0;
+const familyLimitReached=!!profile && monthlyEventCount>=settings.monthly_event_limit && !(myApplications&&myApplications.length);
+const familyLimitExceeded=!!profile && monthlyEventCount>settings.monthly_event_limit;
+const {count:activeApplicationCount}=await service.from('applications').select('id',{count:'exact',head:true}).eq('event_id',event.id).neq('status','cancelled');
+const eventDate=event.event_date?new Date(event.event_date):new Date();
+const eventDateText = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(eventDate);
+const isPastExpiryForEvent=(expiresAt:any)=>!!expiresAt && eventDateText > String(expiresAt);
+const appliedParticipantIds=new Set((myApplications||[]).filter(a=>a.child_id).map(a=>a.child_id));
+const appliedSelf=(myApplications||[]).some(a=>!a.child_id);
+const selfAlreadyExpiredForEvent=!!profile && isPastExpiryForEvent(profile.expires_at);
+const canApplySelf=!selfAlreadyExpiredForEvent&&!appliedSelf;
+const canApplyChild=(allChildren||[]).some(c=>!isPastExpiryForEvent(c.expires_at)&&!appliedParticipantIds.has(c.id));
+const hasSelectableParticipant=canApplySelf||canApplyChild;
+function participantStatus(status:string){ if(event.application_type==='lottery'){ if(status==='winner') return '当選'; if(status==='loser') return '落選'; if(status==='waitlist'||status==='applied') return '抽選待ち'; } return '申込済'; }
+const profileExpired = !!profile && isPastExpiryForEvent(profile.expires_at);
+const myStatus=(myApplications||[]).map(a=>{ const participant=a.child_id?(allChildren||[]).find(c=>c.id===a.child_id):profile; const outside=isPastExpiryForEvent(participant?.expires_at); return {id:a.id,child_id:a.child_id,status:outside?'有効期限外':participantStatus(a.status)}; });
+const restricted=hasTargetRestriction(event);
+const eligibleChildren=(allChildren||[]).filter(c=>isChildEligible(event,c,eventDate));
+const eligibleActiveChildren=(eligibleChildren||[]).filter((c:any)=>!isPastExpiryForEvent(c.expires_at));
+const canApplyWithoutChild=!restricted;
+const now=Date.now();
+const required = applicationRequired(event);
+const applicationOpen=required&&(!event.application_start||now>=new Date(event.application_start).getTime())&&(!event.application_end||now<=new Date(event.application_end).getTime());
+const isFirstCome=['first_come','先着','先着順'].includes(String(event.application_type||'').trim().toLowerCase());
+const capacity=Number(event.capacity||0);
+const capacityFull=isFirstCome&&capacity>0&&(activeApplicationCount||0)>=capacity;
+const canApplyAsMember = !!profile && profile.role === 'member';
+---
+<Layout title={event.title}>
+<section class="panel"><div style="margin-bottom:14px"><a class="btn secondary" href="/events">← 開催イベントに戻る</a></div><span class="badge">{applicationTypeLabel(event)}</span><h1>{event.title}</h1><p>{stripHtml(event.description)}</p><div class="grid"><div><b>日時</b><p>{event.event_date?formatJstDateTime(event.event_date):''}</p></div><div><b>会場</b><p>{event.venue}</p></div><div><b>対象</b><p>{event.target_text||'対象条件をご確認ください'}</p></div><div><b>定員</b><p>{event.capacity||'—'}名{isFirstCome&&capacity>0?`（申込済み ${activeApplicationCount||0}名）`:''}</p>{capacityFull&&<p class="muted"><strong>定員に達しました</strong></p>}</div></div></section>
+{!required?<section class="notice" style="margin-top:18px">このイベントは申込不要です。開催日時・会場をご確認のうえご参加ください。</section>:user&&!canApplyAsMember?<section class="notice" style="margin-top:18px">イベント参加申請は会員のみご利用いただけます。現在の権限では参加申請できません。</section>:user?<section class="panel" style="margin-top:18px"><h2>参加申請</h2>{myStatus.length>0&&<div class="notice green" style="margin-bottom:14px"><strong>申請状況</strong><br />{myStatus.map(a=>a.child_id ? `${(allChildren||[]).find(c=>c.id===a.child_id)?.name||'子ども'}：${a.status}` : `本人：${a.status}`).join(' / ')}</div>}{profile&&<div class={`notice ${familyLimitExceeded?'orange':''}`} style="margin-bottom:14px"><strong>月間イベント予約制限：{settings.monthly_event_limit}件</strong><br/>今月の家族予約数：{monthlyEventCount}件{familyLimitExceeded&&<><br/><strong>現在の予約数が制限数を超えています。制限数を下回るまで新しいイベントには申し込めません。</strong></>}</div>}{capacityFull?<div class="notice"><strong>定員に達しました</strong><br />このイベントは先着順のため、現在は申し込みできません。定員 {capacity} 名に達しています。</div>:!applicationOpen?<div class="notice">現在は申込受付期間外です。</div>:familyLimitReached?<div class="notice">月に申し込みできるイベントは{settings.monthly_event_limit}件までです。今月はすでに{monthlyEventCount}件申し込み済みのため、これ以上申し込めません。</div>:restricted?(eligibleActiveChildren.length?<form id="applicationForm" method="post" action="/api/applications"><input type="hidden" name="event_id" value={event.id}><label>参加するお子さま</label><select name="child_id" required><option value="" selected disabled>選択してください</option>{eligibleActiveChildren.map(c=><option value={c.id} disabled={appliedParticipantIds.has(c.id)}>{c.name}{appliedParticipantIds.has(c.id)?'（申請済み）':''}</option>)}</select><div style="margin-top:14px"><button class="btn" type="submit">参加申請する</button></div><p id="applicationMessage" class="notice hidden"></p></form>:<div class="notice">登録されているお子さまの中に、このイベントの参加対象者はいません。</div>):hasSelectableParticipant?<form id="applicationForm" method="post" action="/api/applications"><input type="hidden" name="event_id" value={event.id}><p>このイベントは参加対象の制限がありません。会員本人でも、お子さまでも参加申請できます。</p><label>参加者</label><select name="child_id" required><option value="" selected disabled>選択してください</option>{canApplySelf&&<option value="self">会員本人</option>}{(allChildren||[]).map(c=>{const expired=isPastExpiryForEvent(c.expires_at); const applied=appliedParticipantIds.has(c.id); return <option value={c.id} disabled={expired||applied}>{c.name}{expired?'（有効期限外）':applied?'（申請済み）':''}</option>})}</select><div style="margin-top:14px"><button class="btn" type="submit">参加申請する</button></div><p id="applicationMessage" class="notice hidden"></p></form>:<div class="notice"><strong>参加できる参加者がいません。</strong>{profileExpired&&<><br/>会員または子どもの有効期限を確認してください。<br/><a class="btn" href="/mypage/renew">会員更新</a></>}</div>}</section>:<section class="notice" style="margin-top:18px">参加申請には<a href="/auth/signin">ログイン</a>が必要です。</section>}
+</Layout>
+
+<script>
+const af=document.getElementById('applicationForm'); const am=document.getElementById('applicationMessage');
+af?.addEventListener('submit', async e=>{ e.preventDefault(); const btn=af.querySelector('button'); btn.disabled=true; btn.textContent='申込中…'; try{ const r=await fetch(af.action,{method:'POST',body:new FormData(af)}); const t=await r.text(); am.classList.remove('hidden'); am.textContent=r.ok?'参加申請を受け付けました。':t.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim(); if(r.ok){am.className='notice green';} }catch(err){ am.classList.remove('hidden'); am.textContent='通信に失敗しました。もう一度お試しください。'; } finally{btn.disabled=false;btn.textContent='参加申請する';} });
+</script>
