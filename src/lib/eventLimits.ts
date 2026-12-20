@@ -2,11 +2,7 @@ import { serviceClient } from './supabase';
 
 export async function getMonthlyFamilyEventCount(profileId: string, familyGroupId?: string | null, baseDate = new Date()) {
   const svc = serviceClient();
-  let profileIds = [profileId];
-  if (familyGroupId) {
-    const { data } = await svc.from('profiles').select('id').eq('family_group_id', familyGroupId);
-    if (data?.length) profileIds = data.map(x => x.id);
-  }
+  const profileIds = [profileId];
   const parts = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit'}).formatToParts(baseDate);
   const y=Number(parts.find(x=>x.type==='year')?.value); const m=Number(parts.find(x=>x.type==='month')?.value);
   const start = new Date(Date.UTC(y,m-1,1,0,0,0));
@@ -18,8 +14,5 @@ export async function getMonthlyFamilyEventCount(profileId: string, familyGroupI
 }
 
 export async function familyProfileIds(profileId:string, familyGroupId?:string|null) {
-  const svc=serviceClient();
-  if(!familyGroupId) return [profileId];
-  const {data}=await svc.from('profiles').select('id').eq('family_group_id',familyGroupId);
-  return data?.length ? data.map(x=>x.id) : [profileId];
+  return [profileId];
 }

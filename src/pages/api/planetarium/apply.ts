@@ -1,3 +1,4 @@
+export const prerender = false;
 import type { APIRoute } from 'astro';
 import {supabaseServer,serviceClient} from '../../../lib/supabase';
 import {getSystemSettings,jstYearMonth} from '../../../lib/settings';
@@ -8,14 +9,15 @@ export const POST:APIRoute=async({request,cookies})=>{
   const {data:{user}}=await sb.auth.getUser();
   if(!user)return new Response('ログインが必要です。',{status:401});
   const svc=serviceClient();
-  const {data:p}=await svc.from('profiles').select('id,role,expires_at').eq('auth_user_id',user.id).single();
+  const {data:p}=await svc.from('profiles').select('id,role,expires_at,membership_tier,deleted_at').eq('auth_user_id',user.id).single();
   if(!p)return new Response('会員情報が見つかりません。',{status:400});
-  if(p.role!=='member')return new Response('会員本人のみプラネタリウム予約ができます。',{status:403});
+  if(p.deleted_at||p.membership_tier!=='friends'||!p.expires_at||p.expires_at<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date())||p.role!=='member')return new Response('会員本人のみプラネタリウム予約ができます。',{status:403});
   const f=await request.formData();
   const programId=String(f.get('program_id')||'');
   if(!programId)return new Response('番組を指定してください。',{status:400});
   const includeSelf=String(f.get('include_self')||'')==='1';
   const childIds=[...new Set(f.getAll('child_id').map(v=>String(v).trim()).filter(Boolean))];
+  if(childIds.length) return new Response('本人のアカウントで予約してください。',{status:403});
   if(!includeSelf&&childIds.length===0)return new Response('参加者を1人以上選択してください。',{status:400});
 
   // 事前チェックは画面表示と同じ日本時間の月を基準にする。最終判定はDB RPCで原子的に行う。

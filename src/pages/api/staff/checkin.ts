@@ -1,3 +1,4 @@
+export const prerender = false;
 import type { APIRoute } from 'astro';
 import { requireStaff, serviceClient } from '../../../lib/supabase';
 import { verifyMemberQrToken } from '../../../lib/member';
@@ -24,6 +25,7 @@ export const POST:APIRoute=async({request,cookies})=>{
  else if(memberCode||email){const {data:c}=memberCode?await svc.from('children').select('id,profile_id,member_code').eq('member_code',memberCode).maybeSingle():{data:null};if(c){profile={id:c.profile_id};subject={kind:'child',code:c.member_code,childId:c.id};}else{let q=svc.from('profiles').select('id,member_code').limit(1);q=memberCode?q.eq('member_code',memberCode):q.ilike('email',email);const {data}=await q.maybeSingle();profile=data;if(profile)subject={kind:'member',code:profile.member_code};}}
  else return Response.json({ok:false,message:'QRコード、会員ID、メールアドレスのいずれかを指定してください。'},{status:400});
  if(!profile||!subject)return Response.json({ok:false,message:'対象者が見つかりません。'},{status:404});
+ const {data:active}=await svc.from("profiles").select("membership_tier,expires_at,deleted_at,role").eq("id",profile.id).single(); if(subject.kind!=="member"||!active?.membership_tier||active.deleted_at||active.role!=="member"||!active.expires_at||active.expires_at<today())return Response.json({ok:false,message:"有効な会員資格がありません。"},{status:403});
  if(eventId){
    const event=await getEvents().then(xs=>xs.find(x=>x.id===eventId));
    if(!event)return Response.json({ok:false,message:'イベントが見つかりません。'},{status:404});

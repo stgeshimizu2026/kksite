@@ -1,0 +1,4 @@
+export const prerender=false;
+import type {APIRoute} from 'astro';
+import {requireStaff,serviceClient} from '../../../lib/supabase';
+export const POST:APIRoute=async({request,cookies,redirect})=>{const a=await requireStaff(cookies,request);if(!a.ok)return new Response('Forbidden',{status:403});if(request.headers.get('origin')!==new URL(request.url).origin)return new Response('Forbidden',{status:403});const f=await request.formData();const amount=Number(f.get('amount'));if(!f.get('amount')||!Number.isSafeInteger(amount)||amount<0)return new Response('金額が不正です',{status:400});const {error}=await serviceClient().rpc('confirm_membership_payment',{p_id:f.get('payment_id'),p_profile:f.get('profile_id'),p_tier:f.get('tier'),p_amount:amount,p_method:f.get('method'),p_actor:a.profile.id});if(error)return new Response(error.message,{status:400});return redirect('/staff/payments?done=1',303);};

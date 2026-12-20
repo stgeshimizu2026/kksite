@@ -1,17 +1,4 @@
 ---
-import Layout from '../../layouts/Layout.astro';
-import {supabaseServer,serviceClient} from '../../lib/supabase';
-import {getSystemSettings,canRenew,renewalPreviewExpiration} from '../../lib/settings';
-const sb=supabaseServer(Astro.cookies,Astro.request);const {data:{user}}=await sb.auth.getUser();if(!user)return Astro.redirect('/auth/signin');
-const svc=serviceClient();const {data:p}=await svc.from('profiles').select('id,role,expires_at').eq('auth_user_id',user.id).single();const settings=await getSystemSettings();
-const childId=String(Astro.url.searchParams.get('child_id')||'');
-let target:any=p; let targetType='member';
-if(childId){
-  const {data:c}=await svc.from('children').select('id,name,expires_at').eq('id',childId).eq('profile_id',p?.id||'').maybeSingle();
-  if(!c) return Astro.redirect('/mypage');
-  target=c; targetType='child';
-}
-if(!p||p.role!=='member'||!canRenew(target?.expires_at,settings.membership_renewal_notice_days))return Astro.redirect('/mypage');
-const next=renewalPreviewExpiration(new Date());
+export const prerender=false;
+return Astro.redirect('/mypage/membership');
 ---
-<Layout title="会員更新確認"><section class="panel" style="max-width:680px;margin:auto"><h1>{targetType==='child'?'子ども会員更新確認':'会員更新確認'}</h1><p>以下の内容で更新しますか？</p>{targetType==='child'&&<p>対象：{target.name}</p>}<table class="table"><tr><th>現行の有効期限</th><td>{target.expires_at}</td></tr><tr><th>更新後の有効期限</th><td>{next}</td></tr></table><div class="row" style="margin-top:20px"><form method="post" action="/api/membership/renew"><input type="hidden" name="confirm" value="1"><input type="hidden" name="child_id" value={childId}><button class="btn">更新します</button></form><a class="btn secondary" href="/mypage">キャンセル</a></div></section></Layout>

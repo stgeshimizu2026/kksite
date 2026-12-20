@@ -1,0 +1,5 @@
+---
+export const prerender=false;
+import Layout from '../../layouts/Layout.astro';import {requireAdmin,serviceClient} from '../../lib/supabase';const a=await requireAdmin(Astro.cookies,Astro.request);if(!a.ok)return Astro.redirect('/auth/signin');const svc=serviceClient();const {data:prices}=await svc.from('membership_prices').select('*');const {data:payments}=await svc.from('membership_payments').select('*').order('paid_at',{ascending:false}).limit(200);
+---
+<Layout title="会費管理"><section class="panel"><h1>会費管理</h1>{['annual','friends'].map(t=><form method="post" action="/api/admin/membership"><input type="hidden" name="tier" value={t}/><h2>{t==='annual'?'年パス':'フレンズ'}</h2><label>会費<input type="number" name="amount" min="0" required value={prices?.find(x=>x.tier===t)?.amount}/></label><label>有効期間（月）<input type="number" name="months" min="1" max="60" required value={prices?.find(x=>x.tier===t)?.months||12}/></label><button class="btn">保存</button></form>)}<h2>支払履歴</h2>{payments?.map(x=><p>{x.paid_at}　{x.profile_id}　{x.tier}　{x.amount}円　{x.method}　担当：{x.actor_id}</p>)}</section></Layout>

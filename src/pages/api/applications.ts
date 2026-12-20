@@ -1,3 +1,4 @@
+export const prerender = false;
 import type { APIRoute } from 'astro';
 import { supabaseServer, serviceClient } from '../../lib/supabase';
 import { getPublicEvent, applicationRequired, hasTargetRestriction } from '../../lib/events';
@@ -12,14 +13,15 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   if (!user) return new Response('ログインが必要です。', { status: 401 });
 
   const service = serviceClient();
-  const { data: p } = await service.from('profiles').select('id,family_group_id,expires_at,role').eq('auth_user_id', user.id).single();
+  const { data: p } = await service.from('profiles').select('id,family_group_id,expires_at,membership_tier,deleted_at,role,birth_date').eq('auth_user_id', user.id).single();
   if (!p) return new Response('会員情報が見つかりません。', { status: 400 });
-  if (p.role !== 'member') return new Response('会員本人のみイベントに申し込めます。', { status: 403 });
+  if (p.deleted_at || !p.membership_tier || !p.expires_at || p.expires_at < new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date()) || p.role !== 'member') return new Response('会員本人のみイベントに申し込めます。', { status: 403 });
 
   const f = await request.formData();
   const eventId = String(f.get('event_id') || '').trim();
   const rawChildId = String(f.get('child_id') || '').trim();
   const childId = rawChildId === 'self' ? '' : rawChildId;
+  if (childId) return new Response('本人のアカウントで申し込んでください。',{status:403});
   if (!eventId) return new Response('イベントを指定してください。', { status: 400 });
 
   let event: any;
@@ -28,6 +30,9 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   } catch {
     return new Response('このイベントは現在公開されていないため、参加申請できません。', { status: 400 });
   }
+  if (event && p.membership_tier!=='friends' && !(event.price===0 && event.spare1==='無料企画展')) return new Response('会員区分の対象外です。',{status:403});
+  if (!event) return new Response('公開イベントがありません。',{status:404});
+  if (event.price > 0 && event.payment_method === 'online') return new Response('オンライン決済は接続試験中です。申込はまだ確定できません。',{status:503});
   if (!applicationRequired(event)) return new Response('このイベントは申込不要です。', { status: 400 });
   const eventDateText = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(event.event_date ? new Date(event.event_date) : new Date());
   const settings = await getSystemSettings();
@@ -39,40 +44,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     return new Response(`1か月に申し込みできるイベントは${settings.monthly_event_limit}件までです。現在${monthlyEventCount}件申し込み済みのため、これ以上申し込みできません。`, { status: 400 });
   }
 
-  const restricted = hasTargetRestriction(event);
-  let child: any = null;
-
-  // 対象制限あり：対象条件を満たす子どものみ申請可能。
-  // 対象制限なし：会員本人、または登録済みの子どものどちらでも申請可能。
-  if (childId) {
-    const r = await service
-      .from('children')
-      .select('id,name,birth_date,expires_at')
-      .eq('id', childId)
-      .eq('profile_id', p.id)
-      .single();
-    child = r.data;
-    if (!child) return new Response('選択したお子さまが会員情報に存在しません。', { status: 400 });
-    if (child.expires_at && eventDateText > String(child.expires_at)) return new Response(`選択したお子さまの有効期限（${child.expires_at}）より後のイベントには申し込めません。子ども会員を更新してください。`, { status: 403 });
-
-    if (restricted) {
-      const eventDate = event.event_date ? new Date(event.event_date) : new Date();
-      if (!isChildEligible(event, child, eventDate)) {
-        return new Response(
-          `このイベントの対象外です。登録情報: ${child.name} / 生年月日:${child.birth_date} / 対象:${event.target_text || '設定なし'} / 学年条件:${event.target_min_grade ?? '-'}～${event.target_max_grade ?? '-'}`,
-          { status: 400 }
-        );
-      }
-    }
-  } else if (restricted) {
-    return new Response('参加するお子さまを指定してください。', { status: 400 });
-  } else {
-    // child_id がない場合は「会員本人」として扱い、本人の有効期限だけを確認する。
-    if (p.expires_at && eventDateText > String(p.expires_at).slice(0,10)) {
-      return new Response(`会員有効期限（${p.expires_at}）より後のイベントには申し込めません。会員更新後にお申し込みください。`, { status: 403 });
-    }
-  }
-
+  if(!p.expires_at || eventDateText>String(p.expires_at).slice(0,10))return new Response('会員期限外です。',{status:403});
+  if(hasTargetRestriction(event)&&(!p.birth_date||!isChildEligible(event,p,event.event_date?new Date(event.event_date):new Date())))return new Response('イベントの対象条件を満たしていません。',{status:400});
   const now = Date.now();
   if (event.application_start && now < new Date(event.application_start).getTime()) {
     return new Response('申込受付開始前です。', { status: 400 });

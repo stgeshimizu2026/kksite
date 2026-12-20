@@ -1,0 +1,9 @@
+---
+export const prerender=false;
+import Layout from '../../layouts/Layout.astro';
+import {requireStaff,serviceClient} from '../../lib/supabase';
+const a=await requireStaff(Astro.cookies,Astro.request);if(!a.ok)return Astro.redirect('/auth/signin');
+const code=Astro.url.searchParams.get('code')||'';
+const {data:m}=code?await serviceClient().from('profiles').select('id,display_name,member_code,membership_tier,expires_at').eq('member_code',code.toUpperCase()).eq('role','member').is('deleted_at',null).maybeSingle():{data:null};
+---
+<Layout title="会員入会・支払受付"><section class="panel"><h1>会員入会・支払受付</h1>{Astro.url.searchParams.has('done')&&<p>入金を確定しました。</p>}<form><label>会員ID<input name="code" value={code} required/></label><button class="btn">検索</button></form>{m?<form method="post" action="/api/membership/confirm" class="formgrid"><p>{m.display_name}　{m.member_code}　{m.membership_tier||'支払い前'}　{m.expires_at||''}</p><input type="hidden" name="profile_id" value={m.id}/><input type="hidden" name="payment_id" value={crypto.randomUUID()}/><label>会員区分<select name="tier"><option value="annual">年パス</option><option value="friends">フレンズ</option></select></label><label>実際の受領金額<input name="amount" type="number" min="0" step="1" required/></label><label>支払方法<select name="method"><option value="cash">現金</option><option value="credit">クレジットカード</option><option value="qr">QR決済</option></select></label><button class="btn" onclick="return confirm('実際に入金済みであることを確認しましたか？')">入金確定</button></form>:code&&<p>対象会員なし</p>}</section></Layout>

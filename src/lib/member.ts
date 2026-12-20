@@ -15,5 +15,5 @@ export function verifyMemberQrToken(token:string){
   const expected=sign(payload); const a=Buffer.from(signature),b=Buffer.from(expected); if(a.length!==b.length||!timingSafeEqual(a,b))return {ok:false as const,reason:'invalid'};
   try{const data=JSON.parse(Buffer.from(payload,'base64url').toString('utf8')) as {kind?:'member'|'child';memberCode?:string}; if(!data.memberCode)return {ok:false as const,reason:'invalid'}; return {ok:true as const,kind:data.kind||'member',memberCode:data.memberCode};}catch{return {ok:false as const,reason:'invalid'};}
 }
-export async function getProfileByMemberCode(memberCode:string){const sb=serviceClient();const {data}=await sb.from('profiles').select('member_code,display_name,email,phone,region,expires_at').eq('member_code',memberCode).maybeSingle();return data;}
+export async function getProfileByMemberCode(memberCode:string){const sb=serviceClient();const {data}=await sb.from('profiles').select('member_code,display_name,email,phone,region,expires_at,membership_tier,deleted_at').eq('member_code',memberCode).maybeSingle();return data;}
 export async function getChildByMemberCode(memberCode:string){const sb=serviceClient();const {data}=await sb.from('children').select('id,member_code,name,birth_date,profile_id,expires_at').eq('member_code',memberCode).maybeSingle();return data;}

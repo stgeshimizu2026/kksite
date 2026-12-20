@@ -1,3 +1,4 @@
+export const prerender = false;
 import type { APIRoute } from 'astro';
 import { serviceClient, supabaseServer } from '../../../lib/supabase';
 import {logByUserId} from '../../../lib/audit';
@@ -33,13 +34,15 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
     return redirect('/auth/signin?error=' + encodeURIComponent('ログインできませんでした。会員ID・メールアドレスとパスワードを確認してください。'));
   }
   const signedInUser = (await sb.auth.getUser()).data.user!;
-  const {data: signedProfile}=await service.from('profiles').select('id,expires_at,role').eq('auth_user_id',signedInUser.id).maybeSingle();
+  const {data: signedProfile}=await service.from('profiles').select('id,expires_at,role,deleted_at').eq('auth_user_id',signedInUser.id).maybeSingle();
   const settings=await getSystemSettings();
   const days=daysUntilDate(signedProfile?.expires_at);
-  if(days!==null && days < -settings.login_grace_days){
+  if(!signedProfile || signedProfile.deleted_at){
     await sb.auth.signOut();
     return redirect('/auth/signin?error='+encodeURIComponent(`有効期限が切れてから${settings.login_grace_days}日を経過しているためログインできません。`)+'&renew=1');
   }
   await logByUserId(signedInUser.id,{action:'login',targetType:'profile'});
+  if (signedProfile?.role === 'founder' || signedProfile?.role === 'admin') return redirect('/admin');
+  if (signedProfile?.role === 'staff') return redirect('/staff');
   return redirect('/mypage');
 };

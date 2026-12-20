@@ -1,4 +1,5 @@
 ---
+export const prerender = false;
 import {formatJstDateTime} from '../../lib/settings';
 import Layout from '../../layouts/Layout.astro';
 import { supabaseServer, serviceClient } from '../../lib/supabase';
@@ -35,6 +36,6 @@ const rows = await Promise.all((apps || []).map(async a => ({
         </form>
       </article>)}</div>
     }
-    <p style="margin-top:18px"><a class="btn secondary" href="/mypage">会員ページへ</a></p>
+    <p style="margin-top:18px"><a class="btn secondary" href="/mypage">会員メニューへ</a></p>
   </section>
 </Layout>

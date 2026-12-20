@@ -1,4 +1,5 @@
 ---
+export const prerender = false;
 import Layout from '../../layouts/Layout.astro';
 import { requireAdmin } from '../../lib/supabase';
 import { getSystemSettings } from '../../lib/settings';
@@ -18,10 +19,10 @@ const saved=Astro.url.searchParams.get('saved');
 {saved==='1'&&<div class="notice">設定を保存しました。</div>}
 <section class="panel" style="margin-top:18px">
 <form method="post" action="/api/admin/settings" class="formgrid">
-<div class="field"><label>会員更新メニュー表示の残り日数</label><input name="membership_renewal_notice_days" type="number" min="0" max="365" value={settings.membership_renewal_notice_days} required><p class="small muted">有効期限までこの日数未満になると、会員ページに更新案内を表示します。</p></div>
+<div class="field"><label>会員更新案内（参考値：60日）</label><input name="membership_renewal_notice_days" type="number" min="0" max="365" value={settings.membership_renewal_notice_days} required><p class="small muted">更新受付は期限月の前月1日から期限当日までです。</p></div>
 <div class="field"><label>家族あたりの月間イベント予約上限</label><input name="monthly_event_limit" type="number" min="1" max="99" value={settings.monthly_event_limit} required><p class="small muted">同じ家族グループが1か月に予約できるイベント数です。</p></div>
 <div class="field"><label>月間プラネタリウム予約上限</label><input name="monthly_planetarium_limit" type="number" min="1" max="99" value={settings.monthly_planetarium_limit} required><p class="small muted">1家族が1か月に予約できるプラネタリウム番組数です。</p></div>
-<div class="field"><label>有効期限切れ後のログイン可能日数</label><input name="login_grace_days" type="number" min="0" max="365" value={settings.login_grace_days} required><p class="small muted">有効期限が切れた後もログインできる猶予日数です。</p></div>
+<div class="field"><label>有効期限切れ後のログイン可能日数</label><input name="login_grace_days" type="number" min="0" max="0" value="0" readonly required><p class="small muted">有効期限が切れた後もログインできる猶予日数です。</p></div>
 <div class="field"><label>パスワード必要文字数</label><input name="password_min_length" type="number" min="6" max="128" value={settings.password_min_length} required><p class="small muted">会員・スタッフ登録、管理者による新規登録、パスワード変更で使用します。</p></div>
 <div class="field full"><button class="btn">設定を保存</button></div>
 </form>

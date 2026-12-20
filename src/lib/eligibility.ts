@@ -15,7 +15,7 @@ function ageOn(dateText: string, eventDate: Date) {
   return age;
 }
 function gradeAt(eventDate: Date, birthDate: string) {
-  const [ey] = jstDateString(eventDate).split('-').map(Number); const [by,bm,bd] = birthDate.slice(0,10).split('-').map(Number);
+  const [year,month] = jstDateString(eventDate).split('-').map(Number); const ey=year-(month<4?1:0); const [by,bm,bd] = birthDate.slice(0,10).split('-').map(Number);
   let age = ey - by;
   if (bm > 4 || (bm === 4 && bd > 1)) age--;
   return age - 5;
