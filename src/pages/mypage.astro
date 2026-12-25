@@ -8,9 +8,9 @@ const sb = supabaseServer(Astro.cookies, Astro.request);
 const { data: { user } } = await sb.auth.getUser();
 if (!user) return Astro.redirect('/auth/signin');
 const service = serviceClient();
-const { data: profile } = await service.from('profiles').select('id,member_code,display_name,email,phone,region,family_group_id,role,membership_tier,deleted_at,expires_at,created_at').eq('auth_user_id', user.id).maybeSingle();
+const { data: profile } = await service.from('profiles').select('id,member_code,display_name,email,phone,region,family_group_id,role,membership_tier,deleted_at,suspended_at,expires_at,created_at').eq('auth_user_id', user.id).maybeSingle();
 if(profile?.deleted_at)return Astro.redirect("/auth/signin");
-const active=!!profile?.membership_tier && !!profile.expires_at && profile.expires_at>=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format(new Date());
+const active=!profile?.suspended_at&&!!profile?.membership_tier && !!profile.expires_at && profile.expires_at>=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format(new Date());
 const friends=active&&profile?.membership_tier==="friends";
 const settings = await getSystemSettings();
 const daysLeft = daysUntilDate(profile?.expires_at);
@@ -34,7 +34,7 @@ function childRenewable(exp:string|null|undefined){ return !!exp && canRenew(exp
       <div class="member-avatar">{(profile?.display_name||'会員').slice(0,1)}</div>
       <div class="member-identity-main"><span class="member-name">{profile?.display_name||'—'}</span><span class="member-id">会員ID <b>{profile?.member_code||'—'}</b></span></div>
     </div>
-    <p>会員区分：{active?(friends?"フレンズ":"年パス"):profile?.membership_tier?"有効期限切れ":"支払い前"}　有効期限：{profile?.expires_at||""}</p><div class="row"><a class="btn" href="/mypage/membership">入会・更新・会費</a>{friends&&<><a class="btn" href="/events">イベント予約</a><a class="btn secondary" href="/mypage/planetarium">プラネタリウム予約</a><a class="btn secondary" href="/mypage/reservations">予約状況</a></>}<a class="btn secondary" href="/mypage/history">利用履歴</a><a class="btn secondary" href="/mypage/profile">会員情報確認</a><a class="btn secondary" href="/mypage/settings">その他設定</a></div>
+    <p>会員区分：{active?(friends?"フレンズ":"年パス"):profile?.membership_tier?"有効期限切れ":"支払い前"}　有効期限：{profile?.expires_at||""}</p><div class="row"><a class="btn" href="/mypage/membership">入会・更新・会費</a>{profile?.membership_tier&&<a class="btn" href="/events">イベント情報</a>}{friends&&<><a class="btn secondary" href="/mypage/planetarium">プラネタリウム予約</a><a class="btn secondary" href="/mypage/reservations">予約状況</a></>}<a class="btn secondary" href="/mypage/history">利用履歴</a><a class="btn secondary" href="/mypage/profile">会員情報確認</a><a class="btn secondary" href="/mypage/settings">その他設定</a></div>
   </section>
 
   {profile?.expires_at && daysLeft !== null && renewalAvailable && <div class="notice" style="margin-bottom:18px">有効期限が間もなく切れます（残り{daysLeft}日）。</div>}

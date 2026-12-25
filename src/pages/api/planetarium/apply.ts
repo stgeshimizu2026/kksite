@@ -9,9 +9,9 @@ export const POST:APIRoute=async({request,cookies})=>{
   const {data:{user}}=await sb.auth.getUser();
   if(!user)return new Response('ログインが必要です。',{status:401});
   const svc=serviceClient();
-  const {data:p}=await svc.from('profiles').select('id,role,expires_at,membership_tier,deleted_at').eq('auth_user_id',user.id).single();
+  const {data:p}=await svc.from('profiles').select('id,role,expires_at,membership_tier,deleted_at,suspended_at').eq('auth_user_id',user.id).single();
   if(!p)return new Response('会員情報が見つかりません。',{status:400});
-  if(p.deleted_at||p.membership_tier!=='friends'||!p.expires_at||p.expires_at<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date())||p.role!=='member')return new Response('会員本人のみプラネタリウム予約ができます。',{status:403});
+  if(p.suspended_at||p.deleted_at||p.membership_tier!=='friends'||!p.expires_at||p.expires_at<new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date())||p.role!=='member')return new Response('会員本人のみプラネタリウム予約ができます。',{status:403});
   const f=await request.formData();
   const programId=String(f.get('program_id')||'');
   if(!programId)return new Response('番組を指定してください。',{status:400});

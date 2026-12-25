@@ -13,9 +13,9 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   if (!user) return new Response('ログインが必要です。', { status: 401 });
 
   const service = serviceClient();
-  const { data: p } = await service.from('profiles').select('id,family_group_id,expires_at,membership_tier,deleted_at,role,birth_date').eq('auth_user_id', user.id).single();
+  const { data: p } = await service.from('profiles').select('id,family_group_id,expires_at,membership_tier,deleted_at,suspended_at,role,birth_date').eq('auth_user_id', user.id).single();
   if (!p) return new Response('会員情報が見つかりません。', { status: 400 });
-  if (p.deleted_at || !p.membership_tier || !p.expires_at || p.expires_at < new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date()) || p.role !== 'member') return new Response('会員本人のみイベントに申し込めます。', { status: 403 });
+  if (p.suspended_at || p.deleted_at || !p.membership_tier || !p.expires_at || p.expires_at < new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date()) || p.role !== 'member') return new Response('会員本人のみイベントに申し込めます。', { status: 403 });
 
   const f = await request.formData();
   const eventId = String(f.get('event_id') || '').trim();

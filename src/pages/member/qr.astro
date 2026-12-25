@@ -3,7 +3,7 @@ export const prerender = false;
 import Layout from '../../layouts/Layout.astro'; import {verifyMemberQrToken, getProfileByMemberCode, getChildByMemberCode} from '../../lib/member';
 import {requireStaff} from '../../lib/supabase';
 const auth=await requireStaff(Astro.cookies,Astro.request);if(!auth.ok)return Astro.redirect('/auth/signin');
-const token=Astro.url.searchParams.get('token')||''; const result=token?verifyMemberQrToken(token):{ok:false as const,reason:'invalid'};
+const token=Astro.url.searchParams.get('token')||''; const result=token?await verifyMemberQrToken(token):{ok:false as const,reason:'invalid'};
 const person=result.ok&&result.kind==='member'?(result.kind==='child'?await getChildByMemberCode(result.memberCode):await getProfileByMemberCode(result.memberCode)):null;
 const expiry=person?.expires_at ? new Date(`${person.expires_at}T00:00:00+09:00`).getTime() : null;
 const membershipExpired=!person?.membership_tier || !!person?.deleted_at || expiry===null || Date.parse(`${person.expires_at}T23:59:59+09:00`) < new Date().getTime();

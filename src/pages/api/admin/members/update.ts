@@ -35,8 +35,9 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   }
   const expires_at = String(f.get('expires_at') || '') || null;
 
-  const { data: p, error: profileError } = await svc.from('profiles').select('auth_user_id').eq('id', id).single();
+  const { data: p, error: profileError } = await svc.from('profiles').select('auth_user_id,email').eq('id', id).single();
   if (profileError || !p) return new Response(profileError?.message || 'member not found', { status: 404 });
+  if(email.toLowerCase()!==String(p.email||'').toLowerCase())return new Response('メール変更は安全な認証連携の実装まで停止しています。',{status:400});
   if (p.auth_user_id === a.user.id && role !== 'admin') return new Response('自分自身の管理者権限はこの画面から外せません。', { status: 400 });
 
   const { error } = await svc.from('profiles').update({ ...memberFields(f), display_name, email, phone, birth_date:birth_date||null, guardian_name:guardian_name||null, guardian_phone:guardian_phone||null, region, role, updated_at: new Date().toISOString() }).eq('id', id);

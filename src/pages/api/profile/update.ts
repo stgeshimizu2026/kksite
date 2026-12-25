@@ -11,16 +11,18 @@ export const POST:APIRoute=async({request,cookies,redirect})=>{
 
   const f=await request.formData();
   const service=serviceClient();
-  const birthDate=String(f.get('birth_date')||'').trim();
+  let birthDate='';
   const guardianName=String(f.get('guardian_name')||'').trim();
   const guardianPhone=String(f.get('guardian_phone')||'').trim();
-  const {data:current}=await service.from('profiles').select('role').eq('auth_user_id',user.id).maybeSingle();
+  const {data:current}=await service.from('profiles').select('role,birth_date,last_name,first_name,display_name').eq('auth_user_id',user.id).maybeSingle();
+  if(!current)return new Response('会員情報がありません。',{status:404});
+  birthDate=current.birth_date||'';f.set('last_name',current.last_name||'');f.set('first_name',current.first_name||'');
   if(current?.role==='member'){const e=validateMemberFields(f);if(e)return new Response(e,{status:400});}
   const validationError=current?.role==='member' ? validateGuardianFields(birthDate,guardianName,guardianPhone) : null;
   if(validationError)return new Response(validationError,{status:400});
   const {error}=await service.from('profiles').update({
     ...(current?.role==='member'?memberFields(f):{}),
-    display_name:fullName(f),
+    display_name:current.display_name,
     phone:String(f.get('phone')||''),
     birth_date:birthDate||null,
     guardian_name:guardianName||null,

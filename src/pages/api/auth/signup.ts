@@ -30,8 +30,8 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   if (password.length < settings.password_min_length) return redirect(errorRedirect(`パスワードは${settings.password_min_length}文字以上で入力してください。`));
 
   // 画面上の事前チェック。Authだけでなくprofilesも確認する。
-  const { data: duplicate } = await service.from('profiles').select('id').ilike('email', email).maybeSingle();
-  if (duplicate) return redirect(errorRedirect('このメールアドレスは既に登録されています。別のメールアドレスを入力してください。'));
+  const { data: duplicate } = await service.from('profiles').select('id').eq('email', email).maybeSingle();
+  if (duplicate) return redirect(errorRedirect('登録手続きを完了できません。ログインまたはパスワード再設定をご確認ください。'));
 
   const { data, error } = await sb.auth.signUp({
     email,
@@ -40,24 +40,24 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   });
   if (error) {
     const message = /already|registered|exists/i.test(error.message)
-      ? 'このメールアドレスは既に登録されています。ログイン画面からログインしてください。'
-      : `会員登録に失敗しました: ${error.message}`;
+      ? '登録手続きを完了できません。ログインまたはパスワード再設定をご確認ください。'
+      : '会員登録に失敗しました。入力内容をご確認ください。';
     return redirect(errorRedirect(message));
   }
   if (!data.user) return redirect(errorRedirect('会員登録に失敗しました。'));
   // Supabaseのメール列挙保護が有効な場合、重複メールでもエラーを返さず
   // identitiesが空のユーザーを返すことがあるため、ここでも明示的に拒否する。
   if (data.user.identities && data.user.identities.length === 0) {
-    return redirect(errorRedirect('このメールアドレスは既に登録されています。ログイン画面からログインしてください。'));
+    return redirect(errorRedirect('登録手続きを完了できません。ログインまたはパスワード再設定をご確認ください。'));
   }
 
   // 通常はDBトリガーでprofiles/family_groupsが作成される。
   // テスト環境などでトリガーが無い場合にも会員登録を完了できるよう、存在確認後に補完する。
   let { data: profile } = await service.from('profiles').select('id,family_group_id,member_code').eq('auth_user_id', data.user.id).maybeSingle();
-  if (!profile) return redirect(errorRedirect('会員情報を作成できませんでした。管理者にお問い合わせください。'));
+  if (!profile) { return redirect(errorRedirect('会員情報を作成できませんでした。管理者にお問い合わせください。')); }
   else {
     const { error: profileUpdateError } = await service.from('profiles').update({ ...memberFields(f), birth_date: birthDate, guardian_name: guardianName || null, guardian_phone: guardianPhone || null, phone, region, display_name: displayName, updated_at: new Date().toISOString() }).eq('id', profile.id);
-    if (profileUpdateError) return redirect(errorRedirect(`会員情報の保存に失敗しました: ${profileUpdateError.message}`));
+    if (profileUpdateError) return redirect(errorRedirect('会員情報の保存に失敗しました。管理者にお問い合わせください。'));
     if (!profile.member_code) {
     const memberCode = newRandomMemberCode();
     const { data: updated } = await service.from('profiles').update({ member_code: memberCode }).eq('id', profile.id).select('id,family_group_id,member_code').single();

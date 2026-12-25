@@ -2,6 +2,7 @@ import { serviceClient } from './supabase';
 
 export const DEFAULT_SETTINGS = {
   membership_renewal_notice_days: 60,
+  event_view_after_expiry_months: 1,
   monthly_event_limit: 3,
   monthly_planetarium_limit: 31,
   password_min_length: 8,
@@ -98,3 +99,5 @@ export function newRandomMemberCode() {
   const number = Math.floor(Math.random() * 99999) + 1;
   return `${letter}-${String(number).padStart(5, '0')}`;
 }
+
+export function eventViewEnd(expiry:string, months:number){const [y,m,d]=expiry.slice(0,10).split('-').map(Number);const last=new Date(Date.UTC(y,m+months,0)).getUTCDate();return new Date(Date.UTC(y,m-1+months,Math.min(d,last))).toISOString().slice(0,10);}

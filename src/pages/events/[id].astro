@@ -21,7 +21,9 @@ const familyLimitReached=!!profile && monthlyEventCount>=settings.monthly_event_
 const familyLimitExceeded=!!profile && monthlyEventCount>settings.monthly_event_limit;
 const {count:activeApplicationCount}=await service.from('applications').select('id',{count:'exact',head:true}).eq('event_id',event.id).neq('status','cancelled');
 const eventDate=event.event_date?new Date(event.event_date):new Date();
+import {eventViewEnd} from '../../lib/settings';
 const eventDateText = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(eventDate);
+if(profile?.role==='member'&&profile.expires_at&&eventDateText>eventViewEnd(profile.expires_at,settings.event_view_after_expiry_months))return Astro.redirect('/events');
 const isPastExpiryForEvent=(expiresAt:any)=>!!expiresAt && eventDateText > String(expiresAt);
 const appliedParticipantIds=new Set((myApplications||[]).filter(a=>a.child_id).map(a=>a.child_id));
 const appliedSelf=(myApplications||[]).some(a=>!a.child_id);

@@ -37,8 +37,8 @@ export async function requireStaff(cookies: AstroCookies, request: Request) {
   // profiles は RLS の影響を受けるため、認証済みユーザーの権限確認は
   // サーバー専用の service_role クライアントで行う。
   const service = serviceClient();
-  const { data: profile } = await service.from('profiles').select('id,role,display_name,email').eq('auth_user_id', user.id).single();
-  if (!profile || !['founder', 'admin', 'staff'].includes(profile.role)) return { ok: false as const, status: 403, user, sb };
+  const { data: profile } = await service.from('profiles').select('id,role,display_name,email,member_code,deleted_at,suspended_at').eq('auth_user_id', user.id).single();
+  if (!profile || profile.deleted_at || profile.suspended_at || !['founder', 'admin', 'staff'].includes(profile.role)) return { ok: false as const, status: 403, user, sb };
   return { ok: true as const, status: 200, user, profile, sb };
 }
 
