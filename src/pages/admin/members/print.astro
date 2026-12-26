@@ -1,9 +1,0 @@
----
-export const prerender = false;
-import Layout from '../../../layouts/Layout.astro'; import {requireAdmin,serviceClient} from '../../../lib/supabase'; import {formatJstDateTime} from '../../../lib/settings';
-const a=await requireAdmin(Astro.cookies,Astro.request); if(!a.ok)return Astro.redirect('/auth/signin');
-const id=Astro.url.searchParams.get('id')||''; const svc=serviceClient(); const {data:profile}=await svc.from('profiles').select('member_code,display_name,email,phone,birth_date,guardian_name,guardian_phone,region,role,created_at').eq('id',id).single(); if(!profile)return new Response('会員が見つかりません',{status:404});
-const {data:children}=await svc.from('children').select('member_code,name,birth_date').eq('profile_id',id).order('birth_date');
----
-<Layout title="会員情報印刷"><main class="print-sheet"><h1>会員情報</h1><table class="table"><tr><th>会員ID</th><td>{profile.member_code}</td></tr><tr><th>氏名</th><td>{profile.display_name}</td></tr><tr><th>メール</th><td>{profile.email}</td></tr><tr><th>電話</th><td>{profile.phone||'未登録'}</td></tr><tr><th>生年月日</th><td>{profile.birth_date||'未登録'}</td></tr><tr><th>保護者名</th><td>{profile.guardian_name||'未登録'}</td></tr><tr><th>保護者の連絡先</th><td>{profile.guardian_phone||'未登録'}</td></tr><tr><th>地域</th><td>{profile.region||'未登録'}</td></tr><tr><th>権限</th><td>{profile.role}</td></tr><tr><th>登録日</th><td>{formatJstDateTime(profile.created_at)}</td></tr></table><h2>登録されている子ども</h2>{children?.length?<table class="table"><thead><tr><th>子ども会員ID</th><th>名前</th><th>生年月日</th></tr></thead><tbody>{children.map(c=><tr><td>{c.member_code}</td><td>{c.name}</td><td>{c.birth_date}</td></tr>)}</tbody></table>:<p>登録なし</p>}<button class="btn no-print" onclick="window.print()">印刷</button></main></Layout>
-<style>@media print{.no-print{display:none!important}.print-sheet{max-width:900px;margin:auto}.print-sheet h1{margin-bottom:24px}}</style>
