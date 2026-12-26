@@ -1,0 +1,16 @@
+# デプロイ・DB移行
+
+## Preview 8 → 9
+追加SQLなし。プログラムを入れ替えて再デプロイ。DBの初期化や移行SQLの再実行は不要。
+
+## 既存v14からの移行（未適用の場合のみ、バックアップ後）
+1. `supabase/migration_20261220_v15_preview.sql`
+2. `supabase/migration_20261226_v15_preview4.sql`
+3. `supabase/migration_20261226_v15_preview6.sql`
+
+新規DBの場合は `supabase/initial_setup_v14_policy_fix.sql` を先に実行するというPreview 1の手順を継承し、その後上記3本を順に適用する想定です。新規DBでの通し試験は未実施。旧版の初期化SQLや reset_all_data.sql を既存DBで実行しないこと。
+
+## 環境変数
+既存の設定を保持。主要な変数は PUBLIC_SUPABASE_URL、PUBLIC_SUPABASE_PUBLISHABLE_KEY、SUPABASE_SERVICE_ROLE_KEY、MEMBER_QR_SECRET（独立した32文字以上の高エントロピー秘密値）。秘密値は公開しないこと。QR秘密値の変更は既存QRに影響します。
+
+各移行の注意事項は [変更履歴](CHANGELOG.md) から当時の原本を参照してください。
