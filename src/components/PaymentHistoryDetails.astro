@@ -1,0 +1,24 @@
+---
+import {paymentDate, paymentAmount, paymentMethod} from '../lib/payment-display';
+const {payment:x, adjustments=[], internal=false, actorCode=()=> '不明'}=Astro.props;
+const current=adjustments.at(-1)?.new_amount??x.amount;
+const state=x.cancelled_at?(x.refund_recorded?'返金済み':'取消済み'):'確定済み';
+---
+<div class="payment-details">
+  <header><strong>{x.tier==='annual'?'年パス':x.tier==='friends'?'フレンズ':x.tier}</strong><span class:list={['payment-state', {inactive:!!x.cancelled_at}]}>{state}</span></header>
+  <dl>
+    <dt>支払日時</dt><dd>{paymentDate(x.paid_at)}</dd>
+    <dt>支払方法</dt><dd>{paymentMethod(x.method)}</dd>
+    <dt>当初の支払金額</dt><dd>{paymentAmount(x.amount)}</dd>
+    {adjustments.length>0&&<><dt>訂正後金額</dt><dd>{paymentAmount(current)}</dd></>}
+    {internal&&<><dt>受付担当会員ID</dt><dd>{actorCode(x.actor_id)}</dd></>}
+  </dl>
+  {adjustments.length>0&&<section class="payment-changes"><h3>金額訂正履歴</h3>{adjustments.map(y=><dl><dt>訂正日時</dt><dd>{paymentDate(y.created_at)}</dd><dt>金額</dt><dd>{paymentAmount(y.previous_amount)} → {paymentAmount(y.new_amount)}</dd>{internal&&<><dt>担当会員ID</dt><dd>{y.actor_code||'不明'}</dd><dt>理由</dt><dd>{y.reason}</dd></>}</dl>)}</section>}
+  {x.cancelled_at&&<section class="payment-changes"><h3>{state}</h3><dl><dt>{x.refund_recorded?'返金':'取消'}日時</dt><dd>{paymentDate(x.cancelled_at)}</dd>{internal&&<><dt>担当会員ID</dt><dd>{actorCode(x.cancelled_by)}</dd><dt>理由</dt><dd>{x.cancellation_reason}</dd></>}</dl></section>}
+</div>
+<style>
+.payment-details header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.payment-details header strong{font-size:1.15rem}.payment-state{border:1px solid #23744d;color:#175b3b;background:#edf8f0;border-radius:6px;padding:3px 10px;font-weight:600}.payment-state.inactive{border-color:#777;color:#444;background:#f2f2f2}
+.payment-details dl{display:grid;grid-template-columns:minmax(7em,auto) minmax(0,1fr);gap:6px 16px;margin:8px 0;align-items:baseline}.payment-details dt{color:inherit;font-size:.9rem}.payment-details dd{margin:0;overflow-wrap:anywhere;font-weight:500}.payment-changes{border-top:1px solid #b8b8b8;margin-top:12px;padding-top:10px}.payment-changes h3{font-size:1rem;margin:0 0 8px}.payment-changes dl+dl{border-top:1px dashed #bbb;padding-top:8px}
+@media(max-width:420px){.payment-details dl{grid-template-columns:1fr;gap:2px}.payment-details dd{margin-bottom:8px}}
+</style>
