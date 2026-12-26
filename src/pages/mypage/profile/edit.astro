@@ -1,5 +1,6 @@
 ---
 export const prerender = false;
+import {isJuniorHighOrYounger} from '../../../lib/guardian';
 import Layout from '../../../layouts/Layout.astro';
 import { supabaseServer, serviceClient } from '../../../lib/supabase';
 
@@ -10,6 +11,7 @@ if(!user)return Astro.redirect('/auth/signin');
 // 会員自身の情報をサーバー側で取得して、編集画面の初期値に設定する。
 const service=serviceClient();
 const {data:profile}=await service.from('profiles').select('display_name,last_name,first_name,gender,last_name_kana,first_name_kana,phone,region,birth_date,guardian_name,guardian_phone,role').eq('auth_user_id',user.id).single();
+const guardianRequired=profile?.role==='member' && isJuniorHighOrYounger(profile?.birth_date||'');
 ---
 <Layout title="会員情報編集">
 <section class="panel">
@@ -19,8 +21,8 @@ const {data:profile}=await service.from('profiles').select('display_name,last_na
   <div class="field"><label>メール</label><input value={user.email||''} disabled></div>
   <div class="field"><label>電話番号</label><input name="phone" value={profile?.phone||''}></div>
   <div class="field"><label>生年月日</label><input type="date" name="birth_date" readonly value={profile?.birth_date||''} required={profile?.role==='member'}></div>
-  <div class="field"><label>保護者名 <span id="guardian-name-required" class="badge orange" hidden>必須</span></label><input name="guardian_name" value={profile?.guardian_name||''}><small class="muted">中学生以下の場合は必須です。</small></div>
-  <div class="field"><label>保護者の連絡先 <span id="guardian-phone-required" class="badge orange" hidden>必須</span></label><input name="guardian_phone" value={profile?.guardian_phone||''}><small class="muted">中学生以下の場合は必須です。</small></div>
+  <div class="field"><label>保護者名 {guardianRequired&&<span class="badge orange">必須</span>}</label><input name="guardian_name" required={guardianRequired} value={profile?.guardian_name||''}><small class="muted">{guardianRequired?"中学生以下のため必須です。":"任意"}</small></div>
+  <div class="field"><label>保護者の連絡先 {guardianRequired&&<span class="badge orange">必須</span>}</label><input name="guardian_phone" required={guardianRequired} value={profile?.guardian_phone||''}><small class="muted">{guardianRequired?"中学生以下のため必須です。":"任意"}</small></div>
   <div class="field"><label>地域</label><input name="region" value={profile?.region||''}></div>
   <div class="field full">
     <button class="btn" type="submit">更新する</button>
@@ -29,5 +31,5 @@ const {data:profile}=await service.from('profiles').select('display_name,last_na
 </form>
 </section>
 </Layout>
-<script>import {isJuniorHighOrYounger} from '../../../lib/guardian'; document.querySelectorAll('form').forEach(form=>{const birth=form.querySelector<HTMLInputElement>('[name="birth_date" readonly]');if(!birth)return;const role=form.querySelector<HTMLSelectElement>('[name="role"]');const sync=()=>{const member=!role||role.value==='member';for(const n of ['guardian_name','guardian_phone']){const el=form.querySelector<HTMLInputElement>(`[name="${n}"]`);if(el)el.required=member&&isJuniorHighOrYounger(birth.value);}for(const n of ['birth_date','phone','region','last_name_kana','first_name_kana']){const el=form.querySelector<HTMLInputElement>(`[name="${n}"]`);if(el)el.required=member;}};birth.addEventListener('input',sync);role?.addEventListener('change',sync);sync();});</script>
+
 <script>document.querySelectorAll("form").forEach(f=>f.addEventListener("submit",()=>{const g=f.querySelector<HTMLSelectElement>('[name="gender"]');if(g&&!g.value)g.value="undisclosed";}));</script>
