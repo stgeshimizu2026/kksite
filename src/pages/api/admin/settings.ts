@@ -2,7 +2,7 @@ export const prerender = false;
 import type { APIRoute } from 'astro';
 import { requireAdmin, serviceClient } from '../../../lib/supabase';
 import {logAction} from '../../../lib/audit';
-const keys=['membership_renewal_notice_days','monthly_event_limit','monthly_planetarium_limit','password_min_length','login_grace_days','event_view_after_expiry_months'] as const;
+const keys=['membership_renewal_notice_days','monthly_event_limit','monthly_planetarium_limit','password_min_length','login_grace_days','event_view_after_expiry_months','membership_post_expiry_months'] as const;
 export const POST:APIRoute=async({request,cookies,redirect})=>{
   const a=await requireAdmin(cookies,request); if(!a.ok)return new Response('Forbidden',{status:a.status});
   const f=await request.formData();
@@ -34,6 +34,7 @@ export const POST:APIRoute=async({request,cookies,redirect})=>{
 
   const values:any={};
   for(const key of keys){const n=Number(f.get(key)); if(!Number.isInteger(n)||n<0)return new Response(`${key} の値が不正です。`,{status:400}); values[key]=n;}
+  if(!f.has("membership_post_expiry_months")||values.membership_post_expiry_months>12)return new Response("更新待ち期間は0～12か月です。",{status:400});
   if(values.event_view_after_expiry_months>12||!f.has('event_view_after_expiry_months'))return new Response('閲覧期間は0～12か月です。',{status:400});
   if(values.monthly_event_limit<1)return new Response('月間イベント予約上限は1以上にしてください。',{status:400});
   if(values.monthly_planetarium_limit<1)return new Response('月間プラネタリウム予約上限は1以上にしてください。',{status:400});

@@ -2,6 +2,7 @@ import { serviceClient } from './supabase';
 
 export const DEFAULT_SETTINGS = {
   membership_renewal_notice_days: 60,
+  membership_post_expiry_months: 1,
   event_view_after_expiry_months: 1,
   monthly_event_limit: 3,
   monthly_planetarium_limit: 31,

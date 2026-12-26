@@ -1,5 +1,6 @@
 ---
 export const prerender = false;
+import {membershipStatus} from '../lib/membership-status';
 import Layout from '../layouts/Layout.astro';
 import { supabaseServer, serviceClient } from '../lib/supabase';
 import { getSystemSettings, daysUntilDate, canRenew, renewalPreviewExpiration, formatJstDateTime } from '../lib/settings';
@@ -13,6 +14,7 @@ if(profile?.deleted_at)return Astro.redirect("/auth/signin");
 const active=!profile?.suspended_at&&!!profile?.membership_tier && !!profile.expires_at && profile.expires_at>=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format(new Date());
 const friends=active&&profile?.membership_tier==="friends";
 const settings = await getSystemSettings();
+const status=profile?membershipStatus(profile,settings.membership_post_expiry_months):"確認できません";
 const daysLeft = daysUntilDate(profile?.expires_at);
 const renewalAvailable = profile?.role === 'member' && canRenew(profile?.expires_at, settings.membership_renewal_notice_days);
 const { data: children } = profile ? await service.from('children').select('id,name,member_code,birth_date,expires_at').eq('profile_id', profile.id).order('birth_date') : { data: [] };
@@ -30,15 +32,16 @@ function childRenewable(exp:string|null|undefined){ return !!exp && canRenew(exp
 <Layout title="会員メニュー">
   <section class="hero">
     <p class="muted">MEMBER MENU</p><h1>会員メニュー</h1><p>ご利用になるメニューを選択してください。</p>
+    <section class="panel" aria-label="お知らせ" style="margin:16px 0"><h2>お知らせ</h2>
+      {profile?.suspended_at?<p>会員資格が停止されています。窓口にお問い合わせください。</p>:status==='仮会員'?<p>お支払いを完了することで正式会員となります。「<a href="/mypage/membership">入会・更新・会費</a>」メニューからお支払いをお願いします。</p>:status==='更新待ち会員'?<p>有効期限が切れています。更新待ち期間内です。「<a href="/mypage/membership">入会・更新・会費</a>」メニューからお手続きください。</p>:status==='休眠会員'?<p>更新待ち期間が終了しました。再入会は「<a href="/mypage/membership">入会・更新・会費</a>」メニューからお手続きください。</p>:renewalAvailable?<p>間もなく有効期限切れです。「<a href="/mypage/membership">入会・更新・会費</a>」メニューから更新をお願いします。</p>:<p>現在、会員資格に関するお知らせはありません。</p>}
+    </section>
     <div class="member-identity" aria-label="会員情報">
       <div class="member-avatar">{(profile?.display_name||'会員').slice(0,1)}</div>
       <div class="member-identity-main"><span class="member-name">{profile?.display_name||'—'}</span><span class="member-id">会員ID <b>{profile?.member_code||'—'}</b></span></div>
     </div>
-    <p>会員区分：{active?(friends?"フレンズ":"年パス"):profile?.membership_tier?"有効期限切れ":"支払い前"}　有効期限：{profile?.expires_at||""}</p><div class="row"><a class="btn" href="/mypage/membership">入会・更新・会費</a>{profile?.membership_tier&&<a class="btn" href="/events">イベント情報</a>}{friends&&<><a class="btn secondary" href="/mypage/planetarium">プラネタリウム予約</a><a class="btn secondary" href="/mypage/reservations">予約状況</a></>}<a class="btn secondary" href="/mypage/history">利用履歴</a><a class="btn secondary" href="/mypage/profile">会員情報確認</a><a class="btn secondary" href="/mypage/settings">その他設定</a></div>
+    <p>会員区分：{status}{profile?.suspended_at?"（資格停止中）":""}　有効期限：{profile?.expires_at||""}</p><div class="row"><a class="btn" href="/mypage/membership">入会・更新・会費</a>{profile?.membership_tier&&<a class="btn" href="/events">イベント情報</a>}{friends&&<><a class="btn secondary" href="/mypage/planetarium">プラネタリウム予約</a><a class="btn secondary" href="/mypage/reservations">予約状況</a></>}<a class="btn secondary" href="/mypage/history">利用履歴</a><a class="btn secondary" href="/mypage/profile">会員情報確認</a><a class="btn secondary" href="/mypage/settings">その他設定</a></div>
   </section>
 
-  {profile?.expires_at && daysLeft !== null && renewalAvailable && <div class="notice" style="margin-bottom:18px">有効期限が間もなく切れます（残り{daysLeft}日）。</div>}
-  {profile?.expires_at && daysLeft !== null && daysLeft < 0 && <div class="notice" style="margin-bottom:18px">会員有効期限が切れています。{renewalAvailable && '更新可能期間内です。'}</div>}
   {renewalAvailable && <section class="panel" style="margin-bottom:18px"><h2>会員更新</h2><p>現在の有効期限：{profile?.expires_at}</p><p>更新後の有効期限：{previewExpiration}</p><a class="btn" href="/mypage/membership">更新確認</a></section>}
   {Astro.url.searchParams.get('renewed')==='1' && <div class="notice" style="margin-bottom:18px">会員更新が完了しました。</div>}
   {Astro.url.searchParams.get('renewed_child')==='1' && <div class="notice" style="margin-bottom:18px">子ども会員の更新が完了しました。</div>}
