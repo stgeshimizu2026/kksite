@@ -14,3 +14,6 @@
 既存の設定を保持。主要な変数は PUBLIC_SUPABASE_URL、PUBLIC_SUPABASE_PUBLISHABLE_KEY、SUPABASE_SERVICE_ROLE_KEY、MEMBER_QR_SECRET（独立した32文字以上の高エントロピー秘密値）。秘密値は公開しないこと。QR秘密値の変更は既存QRに影響します。
 
 各移行の注意事項は [変更履歴](CHANGELOG.md) から当時の原本を参照してください。
+
+## QR表示の確認
+有効会員で表示されない場合、確認コード QR_SECRET_UNAVAILABLE は Vercel の MEMBER_QR_SECRET 設定（32文字以上、既存値を維持）、QR_NONCE_INVALID は DB の qr_nonce、QR_RENDER_FAILED は生成処理を確認。秘密値や nonce 自体は共有しないこと。
