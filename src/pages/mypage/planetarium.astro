@@ -41,7 +41,7 @@ function availableDate(date:string){
 const selectedPrograms=(programs||[]).filter(p=>p.program_date===selected);
 const selectedDateReserved=activeDates.has(selected);
 ---
-<Layout title="プラネタリウム予約"><section class="hero"><h1>プラネタリウム予約</h1><p>会員本人の予約ができます。</p><p>今月の予約番組：{monthPrograms.size} / {settings.monthly_planetarium_limit}番組</p><a class="btn secondary" href="/mypage">会員メニュー</a></section>
+<Layout title="プラネタリウム予約"><section class="hero"><h1>プラネタリウム予約</h1><p>プラネタリウムの予約ができます。</p><p>今月の予約番組：{monthPrograms.size} / {settings.monthly_planetarium_limit}番組</p><a class="btn secondary" href="/mypage">会員メニュー</a></section>
 {profileExpired&&<div class="notice" style="margin-bottom:18px"><strong>会員本人の有効期限が切れています。</strong><br/>本人での予約はできません。<br/><a class="btn" href="/mypage/renew">会員更新</a></div>}
 {programError&&<div class="notice">プラネタリウム番組を読み込めませんでした。管理者にデータベース設定を確認してください。</div>}
 <section class="panel"><div class="row" style="justify-content:space-between;align-items:center"><a class="btn secondary" href={`?year=${m===1?y-1:y}&month=${m===1?12:m-1}`}>前月</a><h2 style="margin:0">{y}年{m}月</h2><a class="btn secondary" href={`?year=${m===12?y+1:y}&month=${m===12?1:m+1}`}>次月</a></div><div class="calendar" style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:14px">{['日','月','火','水','木','金','土'].map(w=><div style="text-align:center;font-weight:700;padding:6px">{w}</div>)}{cells.map(d=>{
