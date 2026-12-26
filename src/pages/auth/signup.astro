@@ -1,0 +1,30 @@
+---
+export const prerender = false;
+import Layout from '../../layouts/Layout.astro';
+import { getSystemSettings } from '../../lib/settings';
+const settings = await getSystemSettings();
+const error = Astro.url.searchParams.get('error');
+const message = Astro.url.searchParams.get('message');
+---
+<Layout title="会員登録">
+  <section class="panel">
+    <h1>会員登録</h1>
+    {error && <div class="notice" style="margin-bottom:16px">{error}</div>}
+    {message && <div class="notice" style="margin-bottom:16px">{message}</div>}
+    <p class="muted">利用者ご本人の情報を登録します。</p>
+    <form method="post" action="/api/auth/signup" class="formgrid" id="signup-form">
+      <div class="field"><label>姓</label><input name="last_name"  required></div><div class="field"><label>名</label><input name="first_name"  required></div><div class="field"><label>姓（ふりがな）</label><input name="last_name_kana" required></div><div class="field"><label>名（ふりがな）</label><input name="first_name_kana" required></div><div class="field"><label>性別</label><select name="gender"><option value="">選択してください</option><option value="male">男性</option><option value="female">女性</option><option value="undisclosed">未回答</option></select></div>
+      <div class="field"><label>メールアドレス <span class="badge orange">必須</span></label><input type="email" name="email" autocomplete="email" required></div>
+      <div class="field"><label>電話番号</label><input name="phone" autocomplete="tel" pattern="[0-9]{10,11}" required></div>
+      <div class="field"><label>生年月日 <span class="badge orange">必須</span></label><input type="date" name="birth_date" required></div>
+      <div class="field"><label>保護者名</label><input name="guardian_name" autocomplete="name"><small class="muted">中学生以下の場合は必須です。</small></div>
+      <div class="field"><label>保護者の連絡先</label><input name="guardian_phone" autocomplete="tel"><small class="muted">中学生以下の場合は必須です。</small></div>
+      <div class="field"><label>地域</label><input name="region" required placeholder="千葉市など"></div>
+      <div class="field full"><label>パスワード（{settings.password_min_length}文字以上） <span class="badge orange">必須</span></label><input type="password" name="password" minlength={settings.password_min_length} autocomplete="new-password" required></div>
+
+      <div class="field full"><button class="btn">登録する</button></div>
+    </form>
+  </section>
+</Layout>
+<script>import {isJuniorHighOrYounger} from '../../lib/guardian'; document.querySelectorAll('form').forEach(form=>{const birth=form.querySelector<HTMLInputElement>('[name="birth_date"]');if(!birth)return;const role=form.querySelector<HTMLSelectElement>('[name="role"]');const sync=()=>{const member=!role||role.value==='member';for(const n of ['guardian_name','guardian_phone']){const el=form.querySelector<HTMLInputElement>(`[name="${n}"]`);if(el)el.required=member&&isJuniorHighOrYounger(birth.value);}for(const n of ['birth_date','phone','region','last_name_kana','first_name_kana']){const el=form.querySelector<HTMLInputElement>(`[name="${n}"]`);if(el)el.required=member;}};birth.addEventListener('input',sync);role?.addEventListener('change',sync);sync();});</script>
+<script>document.querySelectorAll("form").forEach(f=>f.addEventListener("submit",()=>{const g=f.querySelector<HTMLSelectElement>('[name="gender"]');if(g&&!g.value)g.value="undisclosed";}));</script>

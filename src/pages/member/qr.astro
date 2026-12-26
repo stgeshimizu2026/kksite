@@ -1,0 +1,11 @@
+---
+export const prerender = false;
+import Layout from '../../layouts/Layout.astro'; import {verifyMemberQrToken, getProfileByMemberCode, getChildByMemberCode} from '../../lib/member';
+import {requireStaff} from '../../lib/supabase';
+const auth=await requireStaff(Astro.cookies,Astro.request);if(!auth.ok)return Astro.redirect('/auth/signin');
+const token=Astro.url.searchParams.get('token')||''; const result=token?await verifyMemberQrToken(token):{ok:false as const,reason:'invalid'};
+const person=result.ok&&result.kind==='member'?(result.kind==='child'?await getChildByMemberCode(result.memberCode):await getProfileByMemberCode(result.memberCode)):null;
+const expiry=person?.expires_at ? new Date(`${person.expires_at}T00:00:00+09:00`).getTime() : null;
+const membershipExpired=!person?.membership_tier || !!person?.deleted_at || expiry===null || Date.parse(`${person.expires_at}T23:59:59+09:00`) < new Date().getTime();
+---
+<Layout title="QR確認"><section class="panel" style="max-width:560px;margin:auto;text-align:center">{result.ok&&person?<><span class={`badge ${membershipExpired ? 'orange' : 'green'}`}>{membershipExpired ? '有効期限切れ' : '有効期限内'}</span><h1>{result.kind==='child'?'子どもQR確認':'会員QR確認'}</h1><p class="stat">{person.member_code}</p><p>{person.display_name||person.name} 様</p>{result.kind==='child'&&<p class="muted">子ども会員</p>}<p class="muted">このQRコードは会員有効期限内に有効です。</p><p>会員有効期限：{person.expires_at||'未設定'}</p>{membershipExpired&&<div class="notice">会員有効期限が切れています。</div>}<div class="notice">受付時にこの画面を提示してください。</div></>:<><span class="badge orange">無効</span><h1>このQRコードは無効です</h1><p>このQRコードは無効です。会員情報をご確認ください。</p></>}</section></Layout>

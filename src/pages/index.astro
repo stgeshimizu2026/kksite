@@ -1,0 +1,5 @@
+---
+export const prerender = false;
+import Layout from '../layouts/Layout.astro';
+---
+<Layout title="イベント・会員サイト"><section class="hero"><p class="muted">EVENT → MEMBER → SERVICE</p><h1>イベントを見つけて、もっとつながる。</h1><p>会員登録からイベント申請、抽選、通知までを一つのサービスで。</p><div class="row"><a class="btn" href="/events">イベントを見る</a><a class="btn secondary" href="/auth/signup">会員登録</a><a class="btn secondary" href="/auth/signin">ログイン</a></div></section><div class="grid"><div class="card"><h3>利用者</h3><p>自分自身の会員登録・編集、子ども情報、イベント申請。</p></div><div class="card"><h3>管理者</h3><p>会員情報、イベント個別登録、CSV一括登録、抽選、対象者通知。</p></div><div class="card"><h3>データ連携</h3><p>Supabase＝会員・イベント・申請・抽選・来館履歴、Vercel＝Web実行基盤。</p></div></div></Layout>

@@ -1,0 +1,8 @@
+---
+export const prerender=false;
+import {membershipStatus} from '../../lib/membership-status';
+import {getSystemSettings} from '../../lib/settings';
+import Layout from '../../layouts/Layout.astro';import {requireStaff,serviceClient} from '../../lib/supabase';const a=await requireStaff(Astro.cookies,Astro.request);if(!a.ok)return Astro.redirect('/auth/signin');const code=Astro.url.searchParams.get('code')||'';const {data:m}=code?await serviceClient().from('profiles').select('member_code,display_name,birth_date,gender,membership_tier,expires_at,suspended_at').eq('member_code',code.toUpperCase()).eq('role','member').is('deleted_at',null).maybeSingle():{data:null};
+const statusSettings=await getSystemSettings();
+---
+<Layout title="会員情報"><section class="panel"><h1>会員情報確認</h1><form><label>会員ID<input name="code" value={code} required/></label><button class="btn">検索</button></form>{m?<><p>{m.member_code}　{m.display_name}</p><p>生年月日：{m.birth_date}</p><p>性別：{({male:'男性',female:'女性',undisclosed:'未回答'})[m.gender]||'未回答'}</p><p>会員区分：{membershipStatus(m,statusSettings.membership_post_expiry_months)}</p><p>有効期限：{m.expires_at||''}</p><p>{m.suspended_at?"一時停止中":"停止なし"}</p><form method="post" action="/api/staff/members/security"><input type="hidden" name="code" value={m.member_code}/><label>理由<input name="reason" required maxlength="500"/></label><button class="btn" name="action" value="reissue">QR再発行</button><button class="btn" name="action" value="suspend">資格停止</button>{a.profile.role!=="staff"&&<button class="btn" name="action" value="resume">停止解除</button>}</form><a href={'/staff/payments?code='+encodeURIComponent(m.member_code)}>支払受付</a></>:code&&<p>対象会員なし</p>}</section></Layout>

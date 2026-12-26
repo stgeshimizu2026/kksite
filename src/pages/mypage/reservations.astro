@@ -1,0 +1,145 @@
+---
+export const prerender = false;
+import Layout from '../../layouts/Layout.astro';
+import { supabaseServer, serviceClient } from '../../lib/supabase';
+import { getEvent } from '../../lib/events';
+import { formatJstDateTime } from '../../lib/settings';
+
+const sb = supabaseServer(Astro.cookies, Astro.request);
+const { data: { user } } = await sb.auth.getUser();
+if (!user) return Astro.redirect('/auth/signin');
+
+const svc = serviceClient();
+const { data: p } = await svc
+  .from('profiles')
+  .select('id,display_name,expires_at,role')
+  .eq('auth_user_id', user.id)
+  .maybeSingle();
+
+if (!p) {
+  return new Response('会員情報が見つかりません。', { status: 404 });
+}
+
+const { data: children } = await svc
+  .from('children')
+  .select('id,name,expires_at')
+  .eq('profile_id', p.id)
+  .order('birth_date');
+const childMap = new Map((children || []).map((c: any) => [c.id, c.name]));
+
+const { data: eventApps } = await svc
+  .from('applications')
+  .select('id,event_id,child_id,status,applied_at')
+  .eq('profile_id', p.id)
+  .neq('status', 'cancelled')
+  .order('applied_at', { ascending: false });
+
+const eventRows = await Promise.all((eventApps || []).map(async (a: any) => {
+  let event: any = null;
+  try {
+    event = await getEvent(a.event_id,{admin:true});
+  } catch {
+    // イベントが削除されても、予約状況ページ全体は表示する。
+  }
+  return {
+    type: 'event',
+    a,
+    event,
+    participant: a.child_id ? (children || []).find((c:any)=>c.id===a.child_id) : p
+  };
+}));
+
+const { data: planetApps, error: planetError } = await svc
+  .from('planetarium_applications')
+  .select('id,program_id,child_id,status,applied_at')
+  .eq('profile_id', p.id)
+  .eq('status', 'reserved')
+  .order('applied_at', { ascending: false });
+
+const programIds = [...new Set((planetApps || []).map((a: any) => a.program_id).filter(Boolean))];
+let programs: any[] = [];
+if (programIds.length) {
+  const { data } = await svc
+    .from('planetarium_programs')
+    .select('id,program_date,start_time,end_time,title,price')
+    .in('id', programIds);
+  programs = data || [];
+}
+const programMap = new Map(programs.map((x: any) => [x.id, x]));
+
+function isOutsideExpiry(participant: any, e: any) {
+  if (!participant?.expires_at || !e?.event_date) return false;
+  const eventDateText = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(e.event_date));
+  return eventDateText > String(participant.expires_at);
+}
+
+function eventStatus(a: any, e: any, participant: any) {
+  if (isOutsideExpiry(participant,e)) return '有効期限外';
+  if (e?.application_type === 'lottery') {
+    if (['applied', 'waitlist'].includes(a.status)) return '抽選待ち';
+    if (a.status === 'winner') return '当選';
+    if (a.status === 'loser') return '落選';
+  }
+  return '申込済';
+}
+---
+<Layout title="予約状況">
+  <section class="hero">
+    <h1>予約状況</h1>
+    <p>イベントとプラネタリウムの予約をまとめて確認・キャンセルできます。</p>
+    <a class="btn" href="/events">イベントを予約</a>
+    <a class="btn secondary" href="/mypage/planetarium">プラネタリウムを予約</a>
+    <a class="btn secondary" href="/mypage">会員メニュー</a>
+  </section>
+
+  <section class="panel">
+    <h2>イベント予約</h2>
+    {eventRows.length === 0 ? <p>イベント予約はありません。</p> :
+      <div class="grid">
+        {eventRows.map(({ a, event, participant }) =>
+          <article class="card">
+            <span class="badge">イベント</span>
+            <h3>{event?.title || 'イベント情報を取得できません'}</h3>
+            {event ? <p>開催日：{event.event_date ? formatJstDateTime(event.event_date) : '—'}</p> :
+              <p class="muted">このイベントは現在、イベント情報を取得できません。</p>}
+            <p>参加者：{participant?.name || participant?.display_name || '参加者'}</p>
+            <p>状態：<strong>{eventStatus(a, event, participant)}</strong></p>
+            <p>申込日：{formatJstDateTime(a.applied_at)}</p>
+            <form method="post" action="/api/applications/cancel">
+              <input type="hidden" name="id" value={a.id} />
+              <input type="hidden" name="return_to" value="/mypage/reservations" />
+              <button class="btn danger" onclick="return confirm('このイベント予約をキャンセルしますか？')">イベント予約をキャンセル</button>
+            </form>
+          </article>
+        )}
+      </div>
+    }
+  </section>
+
+  <section class="panel" style="margin-top:18px">
+    <h2>プラネタリウム予約</h2>
+    {planetError && <div class="notice">プラネタリウム予約情報の一部を取得できませんでした。データベースの設定を確認してください。</div>}
+    {(planetApps || []).length === 0 ? <p>プラネタリウム予約はありません。</p> :
+      <div class="grid">
+        {(planetApps || []).map((a: any) => {
+          const program = programMap.get(a.program_id);
+          return <article class="card">
+            <span class="badge">プラネタリウム</span>
+            <h3>{program?.title || '番組情報を取得できません'}</h3>
+            <p>上映日：{program?.program_date || '—'}</p>
+            <p>時間：{program ? `${String(program.start_time || '').slice(0,5)}～${String(program.end_time || '').slice(0,5)}` : '—'}</p>
+            <p>料金：¥{Number(program?.price || 0).toLocaleString('ja-JP')}</p>
+            <p>予約者：{a.child_id ? (childMap.get(a.child_id) || '子ども') : (p.display_name || '本人')}</p>
+            <p>状態：<strong>予約済み</strong></p>
+            <p>申込日：{formatJstDateTime(a.applied_at)}</p>
+            <form method="post" action="/api/planetarium/cancel">
+              <input type="hidden" name="id" value={a.id} />
+              <input type="hidden" name="return_to" value="/mypage/reservations" />
+              <button class="btn danger" onclick="return confirm('このプラネタリウム予約をキャンセルしますか？')">プラネタリウム予約をキャンセル</button>
+            </form>
+          </article>;
+        })}
+      </div>
+    }
+  </section>
+</Layout>

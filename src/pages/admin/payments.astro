@@ -1,0 +1,8 @@
+---
+export const prerender=false;
+import PaymentReception from '../../components/PaymentReception.astro';
+import {requireAdmin} from '../../lib/supabase';
+const a=await requireAdmin(Astro.cookies,Astro.request);
+if(!a.ok)return Astro.redirect('/auth/signin');
+---
+<PaymentReception admin={true}/>

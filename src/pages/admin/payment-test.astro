@@ -1,0 +1,8 @@
+---
+export const prerender = false;
+import Layout from '../../layouts/Layout.astro';
+import {requireAdmin,serviceClient} from '../../lib/supabase';
+const a=await requireAdmin(Astro.cookies,Astro.request);if(!a.ok)return Astro.redirect('/auth/signin');
+const {data:rows,error}=await serviceClient().from('payment_test_orders').select('*').order('created_at',{ascending:false}).limit(50);
+---
+<Layout title="オンライン決済接続試験"><section class="panel"><h1>オンライン決済接続試験</h1><p>試験専用・実課金なし。決済会社の接続仕様が確定するまでは模擬応答のみ利用できます。カード番号は入力しないでください。</p><form method="post" action="/api/admin/payment-test" class="formgrid"><label>用途<select name="purpose"><option value="join">入会</option><option value="renew">更新</option><option value="upgrade">コース変更</option><option value="event">イベント</option></select></label><label>金額（円）<input type="number" name="amount" min="1" max="1000000" value="100" required></label><label>模擬結果<select name="result"><option value="succeeded">成功</option><option value="failed">失敗</option><option value="cancelled">中断</option><option value="pending">処理中</option></select></label><button class="btn">テスト注文を実行</button></form></section><section class="panel"><h2>試験履歴</h2>{error?<p>DB移行SQLを適用してください。</p>:<table class="table"><thead><tr><th>注文ID</th><th>用途</th><th>金額</th><th>模擬結果</th><th>日時</th></tr></thead><tbody>{(rows||[]).map(r=><tr><td>{r.id}</td><td>{r.purpose}</td><td>{r.amount}円</td><td>{r.status}</td><td>{r.created_at}</td></tr>)}</tbody></table>}<a href="/admin">管理者メニューへ</a></section></Layout>

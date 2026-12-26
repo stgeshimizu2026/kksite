@@ -1,0 +1,25 @@
+---
+export const prerender = false;
+import Layout from '../../layouts/Layout.astro'; import {requireAdmin} from '../../lib/supabase'; import {getEvents} from '../../lib/events';
+const auth=await requireAdmin(Astro.cookies,Astro.request); if(!auth.ok) return Astro.redirect('/auth/signin'); let events=[]; try{events=await getEvents()}catch(e){}
+---
+<Layout title="管理｜抽選">
+<section class="hero"><p class="muted">ADMIN / LOTTERY</p><h1>イベント抽選</h1><p>まず申請情報を取得して内容を確認し、その後に抽選を実行します。</p></section>
+<section class="panel">
+<div class="field"><label>イベント</label><select id="event_id" required><option value="">選択してください</option>{events.filter(e=>e.application_type==='lottery').map(e=><option value={e.id}>{e.title}｜{e.event_date?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(e.event_date)):''}</option>)}</select></div>
+<div class="field" style="margin-top:14px"><label>定員</label><input id="capacity" type="number" value="30" min="1" required></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px"><button class="btn" id="load">申請されている情報を取得</button><a class="btn secondary hidden" id="beforeDownload" href="#">抽選前の情報を出力</a></div>
+<p id="summary" class="notice hidden"></p>
+<div id="preview" class="hidden" style="margin-top:16px;overflow:auto"></div>
+<div style="margin-top:16px"><button class="btn danger" id="run" disabled>抽選を実行する</button></div>
+<p id="resultMsg" class="notice hidden"></p>
+<a class="btn secondary hidden" id="resultDownload" href="#">当落結果をダウンロード</a>
+</section>
+<script>
+const eventId=document.querySelector('#event_id'),capacity=document.querySelector('#capacity'),load=document.querySelector('#load'),run=document.querySelector('#run'),preview=document.querySelector('#preview'),summary=document.querySelector('#summary'),beforeDownload=document.querySelector('#beforeDownload'),resultDownload=document.querySelector('#resultDownload'),resultMsg=document.querySelector('#resultMsg');
+let loaded=false;
+function esc(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+load?.addEventListener('click',async()=>{const id=eventId.value;if(!id){alert('イベントを選択してください。');return;}load.disabled=true;try{const f=new FormData();f.set('event_id',id);const r=await fetch('/api/admin/lottery/applications',{method:'POST',body:f});const j=await r.json();if(!r.ok)throw new Error(j.error||j.message||'取得に失敗しました。');loaded=true;run.disabled=!j.count;summary.classList.remove('hidden');summary.textContent=`申請件数：${j.count}件　／　定員：${capacity.value}人　／　イベント：${j.event?.title||''}`;beforeDownload.classList.remove('hidden');beforeDownload.href=`/api/admin/lottery/export?event_id=${encodeURIComponent(id)}&kind=applications`;preview.classList.remove('hidden');preview.innerHTML=j.count?`<table class="table"><thead><tr><th>参加者</th><th>メール</th><th>申請日時</th><th>状態</th></tr></thead><tbody>${j.rows.map(x=>`<tr><td>${esc(x.participant)}</td><td>${esc(x.email)}</td><td>${esc(new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(x.applied_at)))}</td><td>申込済</td></tr>`).join('')}</tbody></table>`:'<p>申請者はいません。</p>';resultDownload.classList.add('hidden');resultMsg.classList.add('hidden');}catch(e){alert(String(e));}finally{load.disabled=false;}});
+run?.addEventListener('click',async()=>{if(!loaded||!eventId.value)return;if(!confirm('表示した申請情報をもとに抽選を実行します。よろしいですか？'))return;run.disabled=true;const f=new FormData();f.set('event_id',eventId.value);f.set('capacity',capacity.value);const r=await fetch('/api/admin/lottery',{method:'POST',headers:{Accept:'application/json'},body:f});const j=await r.json().catch(()=>({}));if(!r.ok){alert(j.error||j.message||'抽選に失敗しました。');run.disabled=false;return;}resultMsg.classList.remove('hidden');resultMsg.textContent=`抽選を実行しました。申請者 ${j.applicants}件中、当選 ${j.winners}件です。`;resultDownload.classList.remove('hidden');resultDownload.href=`/api/admin/lottery/export?event_id=${encodeURIComponent(eventId.value)}&kind=results`;});
+</script>
+</Layout>

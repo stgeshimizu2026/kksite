@@ -1,0 +1,70 @@
+---
+export const prerender = false;
+import {membershipStatus} from '../lib/membership-status';
+import Layout from '../layouts/Layout.astro';
+import { supabaseServer, serviceClient } from '../lib/supabase';
+import { getSystemSettings, daysUntilDate, canRenew, renewalPreviewExpiration, formatJstDateTime } from '../lib/settings';
+import { getEvent } from '../lib/events';
+const sb = supabaseServer(Astro.cookies, Astro.request);
+const { data: { user } } = await sb.auth.getUser();
+if (!user) return Astro.redirect('/auth/signin');
+const service = serviceClient();
+const { data: profile } = await service.from('profiles').select('id,member_code,display_name,email,phone,region,family_group_id,role,membership_tier,deleted_at,suspended_at,expires_at,created_at').eq('auth_user_id', user.id).maybeSingle();
+if(profile?.deleted_at)return Astro.redirect("/auth/signin");
+const active=!profile?.suspended_at&&!!profile?.membership_tier && !!profile.expires_at && profile.expires_at>=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format(new Date());
+const friends=active&&profile?.membership_tier==="friends";
+const isPreview=['staff','admin','founder'].includes(profile?.role||'');
+const previewTier=Astro.url.searchParams.get('view')==='annual'?'annual':Astro.url.searchParams.get('view')==='provisional'?'provisional':'friends';
+const showEvents=isPreview?previewTier!=='provisional':!!profile?.membership_tier;
+const showFriends=isPreview?previewTier==='friends':friends;
+const settings = await getSystemSettings();
+const status=profile?membershipStatus(profile,settings.membership_post_expiry_months):"確認できません";
+const daysLeft = daysUntilDate(profile?.expires_at);
+const renewalAvailable = profile?.role === 'member' && canRenew(profile?.expires_at, settings.membership_renewal_notice_days);
+const { data: children } = profile ? await service.from('children').select('id,name,member_code,birth_date,expires_at').eq('profile_id', profile.id).order('birth_date') : { data: [] };
+const { data: eventApps } = await service.from('applications').select('id,event_id,child_id,status,applied_at').eq('profile_id',profile?.id||'').neq('status','cancelled').order('applied_at',{ascending:false}).limit(20);
+const eventRows=await Promise.all((eventApps||[]).map(async a=>({a,event:await getEvent(a.event_id).catch(()=>null),participant:a.child_id?(children||[]).find((c:any)=>c.id===a.child_id):profile})));
+const {data:planetApps}=await service.from('planetarium_applications').select('id,program_id,child_id,status,applied_at').eq('profile_id',profile?.id||'').eq('status','reserved').order('applied_at',{ascending:false}).limit(20);
+const programIds=[...new Set((planetApps||[]).map((a:any)=>a.program_id))];
+const {data:programs}=programIds.length?await service.from('planetarium_programs').select('id,program_date,start_time,end_time,title,price').in('id',programIds):{data:[]};
+const programMap=new Map((programs||[]).map((x:any)=>[x.id,x]));
+const childMap=new Map((children||[]).map((c:any)=>[c.id,c.name]));
+const previewExpiration=renewalPreviewExpiration(new Date());
+function childExpired(exp:string|null|undefined){ return !!exp && daysUntilDate(exp)!==null && (daysUntilDate(exp) as number)<0; }
+function childRenewable(exp:string|null|undefined){ return !!exp && canRenew(exp,settings.membership_renewal_notice_days); }
+---
+<Layout title="会員メニュー">
+  <section class="hero">
+    <p class="muted">MEMBER MENU</p><h1>会員メニュー</h1><p>ご利用になるメニューを選択してください。</p>
+    {isPreview&&<section class:list={['preview-tier', `preview-tier--${previewTier}`]} aria-label="説明用会員区分">
+      <p>スタッフ・管理者向け説明用画面</p>
+      <h2>表示中：{previewTier==='friends'?'フレンズ':previewTier==='annual'?'年パス':'仮会員'}</h2>
+      <p>実際の会員資格は変更されません。</p>
+      <div class="row">{(['friends','annual','provisional'] as const).map(t=><a class:list={['btn',t!==previewTier&&'secondary']} aria-current={t===previewTier?'page':undefined} href={`/mypage?view=${t}`}>{t==='friends'?'フレンズ':t==='annual'?'年パス':'仮会員'}{t===previewTier?'（表示中）':''}</a>)}</div>
+    </section>}
+    <section class="panel" aria-label="お知らせ" style="margin:16px 0"><h2>お知らせ</h2>
+      {profile?.suspended_at?<p>会員資格が停止されています。窓口にお問い合わせください。</p>:status==='仮会員'?<p>お支払いを完了することで正式会員となります。「<a href="/mypage/membership">入会・更新・会費</a>」メニューからお支払いをお願いします。</p>:status==='更新待ち会員'?<p>有効期限が切れています。更新待ち期間内です。「<a href="/mypage/membership">入会・更新・会費</a>」メニューからお手続きください。</p>:status==='休眠会員'?<p>更新待ち期間が終了しました。再入会は「<a href="/mypage/membership">入会・更新・会費</a>」メニューからお手続きください。</p>:renewalAvailable?<p>間もなく有効期限切れです。「<a href="/mypage/membership">入会・更新・会費</a>」メニューから更新をお願いします。</p>:<p>現在、会員資格に関するお知らせはありません。</p>}
+    </section>
+
+    <div class="member-identity" aria-label="会員情報">
+      <div class="member-avatar">{(profile?.display_name||'会員').slice(0,1)}</div>
+      <div class="member-identity-main"><span class="member-name">{profile?.display_name||'—'}</span><span class="member-id">会員ID <b>{profile?.member_code||'—'}</b></span></div>
+    </div>
+    <p>{isPreview?'実際の会員区分：':'会員区分：'}{status}{profile?.suspended_at?"（資格停止中）":""}　有効期限：{profile?.expires_at||""}</p><div class="row">{showEvents&&<a class="btn" href="/events">イベント情報</a>}{showFriends&&<><a class="btn secondary" href="/mypage/planetarium">プラネタリウム予約</a><a class="btn secondary" href="/mypage/reservations">予約状況</a></>}<a class="btn secondary" href="/mypage/history">利用履歴</a><a class="btn secondary" href="/mypage/profile">会員情報確認</a><a class="btn" href="/mypage/membership">入会・更新・会費</a><a class="btn secondary" href="/mypage/settings">その他設定</a></div>
+  </section>
+
+  {renewalAvailable && <section class="panel" style="margin-bottom:18px"><h2>会員更新</h2><p>現在の有効期限：{profile?.expires_at}</p><p>更新後の有効期限：{previewExpiration}</p><a class="btn" href="/mypage/membership">更新確認</a></section>}
+  {Astro.url.searchParams.get('renewed')==='1' && <div class="notice" style="margin-bottom:18px">会員更新が完了しました。</div>}
+  {Astro.url.searchParams.get('renewed_child')==='1' && <div class="notice" style="margin-bottom:18px">子ども会員の更新が完了しました。</div>}
+
+  <section class="panel" style="margin-bottom:18px"><h2>予約状況</h2><p class="muted">イベントとプラネタリウムの予約をここで確認できます。</p><div class="grid">
+{eventRows.length===0 && (!planetApps||planetApps.length===0) ? <p>現在、予約はありません。</p> : <>{eventRows.map(({a,event,participant}:any)=><article class="card"><span class="badge">イベント</span><h3>{event?.title||'イベント情報を取得できません'}</h3><p>開催日：{event?.event_date?formatJstDateTime(event.event_date):'—'}</p><p>参加者：{participant?.name||participant?.display_name||'参加者'}</p><p>状態：<strong>{a.status==='winner'?'当選':a.status==='loser'?'落選':a.status==='waitlist'?'補欠':'申込済'}</strong></p><p>申込日：{formatJstDateTime(a.applied_at)}</p><form method="post" action="/api/applications/cancel"><input type="hidden" name="id" value={a.id}/><input type="hidden" name="return_to" value="/mypage"/><button class="btn danger" onclick="return confirm('このイベント予約をキャンセルしますか？')">キャンセル</button></form></article>)}{(planetApps||[]).map((a:any)=>{const program=programMap.get(a.program_id);return <article class="card"><span class="badge">プラネタリウム</span><h3>{program?.title||'番組情報を取得できません'}</h3><p>上映日：{program?.program_date||'—'}</p><p>時間：{program?`${String(program.start_time||'').slice(0,5)}～${String(program.end_time||'').slice(0,5)}`:'—'}</p><p>予約者：{a.child_id?(childMap.get(a.child_id)||'子ども'):(profile?.display_name||'本人')}</p><p>状態：<strong>予約済み</strong></p><p>申込日：{formatJstDateTime(a.applied_at)}</p><form method="post" action="/api/planetarium/cancel"><input type="hidden" name="id" value={a.id}/><input type="hidden" name="return_to" value="/mypage"/><button class="btn danger" onclick="return confirm('このプラネタリウム予約をキャンセルしますか？')">キャンセル</button></form></article>})}</>}</div></section>
+</Layout>
+
+<style>
+.preview-tier { padding: 1rem; margin: 1rem 0; border: 2px solid currentColor; border-radius: 12px; }
+.preview-tier h2 { font-size: 1.65rem; margin: .3rem 0; color: inherit; }
+.preview-tier--friends { background: #FFF0DF; color: #9A4008; }
+.preview-tier--annual { background: #EAF2FF; color: #164B96; }
+.preview-tier--provisional { background: #EEEEEE; color: #444444; }
+</style>
