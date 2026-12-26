@@ -89,7 +89,7 @@ function eventStatus(a: any, e: any, participant: any) {
     <p>イベントとプラネタリウムの予約をまとめて確認・キャンセルできます。</p>
     <a class="btn" href="/events">イベントを予約</a>
     <a class="btn secondary" href="/mypage/planetarium">プラネタリウムを予約</a>
-    <a class="btn secondary" href={p.role==='admin'||p.role==='founder'?'/admin':p.role==='staff'?'/staff':'/mypage'}>{p.role==='admin'||p.role==='founder'?'管理者メニュー':p.role==='staff'?'スタッフメニュー':'会員メニュー'}</a>
+    <a class="btn secondary" href="/mypage">会員メニュー</a>
   </section>
 
   <section class="panel">

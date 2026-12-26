@@ -13,6 +13,10 @@ const { data: profile } = await service.from('profiles').select('id,member_code,
 if(profile?.deleted_at)return Astro.redirect("/auth/signin");
 const active=!profile?.suspended_at&&!!profile?.membership_tier && !!profile.expires_at && profile.expires_at>=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo"}).format(new Date());
 const friends=active&&profile?.membership_tier==="friends";
+const isPreview=['staff','admin','founder'].includes(profile?.role||'');
+const previewTier=Astro.url.searchParams.get('view')==='annual'?'annual':Astro.url.searchParams.get('view')==='provisional'?'provisional':'friends';
+const showEvents=isPreview?previewTier!=='provisional':!!profile?.membership_tier;
+const showFriends=isPreview?previewTier==='friends':friends;
 const settings = await getSystemSettings();
 const status=profile?membershipStatus(profile,settings.membership_post_expiry_months):"確認できません";
 const daysLeft = daysUntilDate(profile?.expires_at);
@@ -35,11 +39,12 @@ function childRenewable(exp:string|null|undefined){ return !!exp && canRenew(exp
     <section class="panel" aria-label="お知らせ" style="margin:16px 0"><h2>お知らせ</h2>
       {profile?.suspended_at?<p>会員資格が停止されています。窓口にお問い合わせください。</p>:status==='仮会員'?<p>お支払いを完了することで正式会員となります。「<a href="/mypage/membership">入会・更新・会費</a>」メニューからお支払いをお願いします。</p>:status==='更新待ち会員'?<p>有効期限が切れています。更新待ち期間内です。「<a href="/mypage/membership">入会・更新・会費</a>」メニューからお手続きください。</p>:status==='休眠会員'?<p>更新待ち期間が終了しました。再入会は「<a href="/mypage/membership">入会・更新・会費</a>」メニューからお手続きください。</p>:renewalAvailable?<p>間もなく有効期限切れです。「<a href="/mypage/membership">入会・更新・会費</a>」メニューから更新をお願いします。</p>:<p>現在、会員資格に関するお知らせはありません。</p>}
     </section>
+    {isPreview&&<section class="panel"><p>会員向けメニューの説明用表示です。実際の会員資格は変更されません。</p><div class="row"><a class="btn secondary" href="/mypage?view=friends">フレンズ</a><a class="btn secondary" href="/mypage?view=annual">年パス</a><a class="btn secondary" href="/mypage?view=provisional">仮会員</a></div><p>表示例：{previewTier==='friends'?'科学館フレンズ':previewTier==='annual'?'年パス':'仮会員'}</p></section>}
     <div class="member-identity" aria-label="会員情報">
       <div class="member-avatar">{(profile?.display_name||'会員').slice(0,1)}</div>
       <div class="member-identity-main"><span class="member-name">{profile?.display_name||'—'}</span><span class="member-id">会員ID <b>{profile?.member_code||'—'}</b></span></div>
     </div>
-    <p>会員区分：{status}{profile?.suspended_at?"（資格停止中）":""}　有効期限：{profile?.expires_at||""}</p><div class="row">{profile?.membership_tier&&<a class="btn" href="/events">イベント情報</a>}{friends&&<><a class="btn secondary" href="/mypage/planetarium">プラネタリウム予約</a><a class="btn secondary" href="/mypage/reservations">予約状況</a></>}<a class="btn secondary" href="/mypage/history">利用履歴</a><a class="btn secondary" href="/mypage/profile">会員情報確認</a><a class="btn" href="/mypage/membership">入会・更新・会費</a><a class="btn secondary" href="/mypage/settings">その他設定</a></div>
+    <p>会員区分：{status}{profile?.suspended_at?"（資格停止中）":""}　有効期限：{profile?.expires_at||""}</p><div class="row">{showEvents&&<a class="btn" href="/events">イベント情報</a>}{showFriends&&<><a class="btn secondary" href="/mypage/planetarium">プラネタリウム予約</a><a class="btn secondary" href="/mypage/reservations">予約状況</a></>}<a class="btn secondary" href="/mypage/history">利用履歴</a><a class="btn secondary" href="/mypage/profile">会員情報確認</a><a class="btn" href="/mypage/membership">入会・更新・会費</a><a class="btn secondary" href="/mypage/settings">その他設定</a></div>
   </section>
 
   {renewalAvailable && <section class="panel" style="margin-bottom:18px"><h2>会員更新</h2><p>現在の有効期限：{profile?.expires_at}</p><p>更新後の有効期限：{previewExpiration}</p><a class="btn" href="/mypage/membership">更新確認</a></section>}

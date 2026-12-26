@@ -21,7 +21,7 @@ const isMember = role === 'member';
 <a href="/events">イベント</a>
 {isAdmin && <a href="/admin">管理者メニュー</a>}
 {isStaff && <a href="/staff">スタッフメニュー</a>}
-{isMember && <a href="/mypage">会員メニュー</a>}
+{(isMember || isStaff || isAdmin) && <a href="/mypage">会員メニュー</a>}
 {!user && <a href="/auth/signin">ログイン</a>}
 </nav></header>
 <main class="wrap"><slot /></main>
