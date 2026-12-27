@@ -1,0 +1,33 @@
+---
+const error = Astro.url.searchParams.get('error');
+const message = Astro.url.searchParams.get('message');
+const renewal = Astro.url.searchParams.get('renew') === '1';
+---
+  <section class="panel login-panel">
+    <h1>ログイン</h1>
+    {error && <div class="notice" style="margin-bottom:16px">{error}</div>}
+    {message && <div class="notice" style="margin-bottom:16px">{message}</div>}
+    {renewal && <div class="notice" style="margin-bottom:16px"><strong>会員有効期限が切れているためログインできません。</strong><br/>更新可能期間内であれば、会員更新後にログインできます。<div style="margin-top:12px"><a class="btn" href="/mypage/membership">会員更新</a></div></div>}
+    <form method="post" action="/api/auth/signin" class="formgrid">
+      <div class="field full"><label for="login-identifier">会員IDまたはメールアドレス</label><input id="login-identifier" name="identifier" autocomplete="username" required></div>
+      <div class="field full"><label for="login-password">パスワード</label><input id="login-password" type="password" name="password" autocomplete="current-password" required></div>
+      <div class="field full"><button class="btn">ログイン</button></div>
+    </form>
+    <p class="muted small">会員IDは会員情報確認画面などに表示される「A-12345」のようなIDです。</p>
+    <div class="registration-guide">
+      <h2>初めてご利用の方</h2>
+      <p>会員登録がお済みでない方はこちらから登録してください。</p>
+      <a class="btn secondary" href="/auth/signup">新規会員登録</a>
+    </div>
+    <p class="small staff-link"><a href="/staff/signup">スタッフとして登録する</a></p>
+  </section>
+<style>
+  .login-panel { max-width: 520px; margin: 0 auto; }
+  .login-panel h1 { margin-top: 0; }
+  .registration-guide { border-top: 1px solid #e1e6ef; margin-top: 24px; padding-top: 20px; }
+  .registration-guide h2 { font-size: 1.1rem; margin: 0; }
+  .registration-guide .btn { width: 100%; }
+  .staff-link { margin-bottom: 0; }
+  .staff-link a { color: #33415c; }
+</style>
+
