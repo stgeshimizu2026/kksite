@@ -10,9 +10,13 @@ export function parse(text:string, headers:string[]){
  if(JSON.stringify(rows.shift()?.map(v=>v.trim()))!==JSON.stringify(headers))throw Error('CSVの列見出し・順序が新テンプレートと一致しません。');if(!rows.length||rows.length>1000)throw Error('登録件数は1～1000件です。');
  return rows.map((r,i)=>{if(r.length!==headers.length)throw Error(`データ${i+1}件目: 列数が不正です。`);return Object.fromEntries(headers.map((h,j)=>[h,r[j].trim()]));});
 }
-function date(v:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)throw Error('日にちは YYYY-MM-DD で指定してください。');return v;}
-function time(v:string){if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(v))throw Error('時間は HH:MM で指定してください。');return v;}
-function iso(v:string){const m=v.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})$/);if(!m)throw Error('申込日時は YYYY-MM-DD HH:MM で指定してください。');return new Date(`${date(m[1])}T${time(m[2])}:00+09:00`).toISOString();}
+function date(v:string){
+ const m=v.match(/^(\d{4})([/-])(\d{1,2})\2(\d{1,2})$/);
+ const d=m?`${m[1]}-${m[3].padStart(2,'0')}-${m[4].padStart(2,'0')}`:'';
+ if(!m||m[1]==='0000'||!Number.isFinite(Date.parse(d))||new Date(d).toISOString().slice(0,10)!==d)throw Error('日にちは 2027/1/17 の形式で指定してください。');return d;
+}
+function time(v:string){const m=v.match(/^(\d{1,2}):([0-5]\d)(?::00)?$/);if(!m||Number(m[1])>23)throw Error('時間は 9:00 の形式で指定してください。');return `${m[1].padStart(2,'0')}:${m[2]}`;}
+function iso(v:string){const m=v.match(/^(\d{4}[/-]\d{1,2}[/-]\d{1,2})[T ]+(\d{1,2}:\d{2}(?::00)?)$/);if(!m)throw Error('申込日時は 2027/1/17 9:00 の形式で指定してください。');return new Date(`${date(m[1])}T${time(m[2])}:00+09:00`).toISOString();}
 function num(v:string){if(!/^\d+$/.test(v)||Number(v)>2147483647)throw Error('定員・料金は0以上の整数で指定してください。');return Number(v);}
 export function convert(text:string,kind:'events'|'planetarium'){
  return parse(text,kind==='events'?eventHeaders:planetHeaders).map((r,i)=>{try{
