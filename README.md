@@ -19,3 +19,6 @@ Preview 11 からの更新では supabase/migration_20261226_v15_preview12.sql �
 - `public`: 静的ファイル
 
 Node.js 22 を使用。依存導入後 `npm run dev`、`npm run check`、`npm run build` を実行できます。Preview版は本番利用前に結合試験が必要です。
+
+## Preview 16
+仕様書2.0のCSV日本語列に変更。既存DBは supabase/migration_20261227_v15_preview16.sql を先に実行。旧CSVは非対応。
