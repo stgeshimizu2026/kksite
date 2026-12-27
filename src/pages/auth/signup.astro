@@ -6,9 +6,10 @@ const settings = await getSystemSettings();
 const error = Astro.url.searchParams.get('error');
 const message = Astro.url.searchParams.get('message');
 ---
-<Layout title="会員登録">
+<Layout title="新規会員登録">
   <section class="panel">
-    <h1>会員登録</h1>
+    <h1>新規会員登録</h1>
+    <div class="row" style="margin-bottom:16px"><a class="btn secondary" href="/">ログイン画面へ戻る</a></div>
     {error && <div class="notice" style="margin-bottom:16px">{error}</div>}
     {message && <div class="notice" style="margin-bottom:16px">{message}</div>}
     <p class="muted">利用者ご本人の情報を登録します。</p>
