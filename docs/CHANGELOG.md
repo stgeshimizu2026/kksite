@@ -48,3 +48,6 @@
 - [README_CHANGE_V15_PREVIEW7.txt](history/README_CHANGE_V15_PREVIEW7.txt)
 - [README_CHANGE_V15_PREVIEW8.txt](history/README_CHANGE_V15_PREVIEW8.txt)
 - [README_DEPLOY.txt](history/README_DEPLOY.txt)
+
+## Preview 16
+仕様書2.0のCSV日本語列に変更。既存DBは supabase/migration_20261227_v15_preview16.sql を先に実行。旧CSVは非対応。
