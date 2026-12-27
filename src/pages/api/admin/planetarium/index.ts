@@ -6,7 +6,7 @@ import {toJstIsoFromLocalInput} from '../../../../lib/settings';
 function isoDate(v:string){return v.trim();}
 function toJstIso(v:string){return toJstIsoFromLocalInput(v);}
 function payload(f:FormData){
-  return {program_date:isoDate(String(f.get('program_date')||'')),start_time:String(f.get('start_time')||''),end_time:String(f.get('end_time')||''),duration_minutes:Number(f.get('duration_minutes')||0),title:String(f.get('title')||'').trim(),introduction:String(f.get('introduction')||''),capacity:Number(f.get('capacity')||0),price:Number(f.get('price')||0),application_start:toJstIso(String(f.get('application_start')||'')),updated_at:new Date().toISOString()};
+  return {program_date:isoDate(String(f.get('program_date')||'')),start_time:String(f.get('start_time')||''),end_time:String(f.get('end_time')||''),duration_minutes:Number(f.get('duration_minutes')||0),title:String(f.get('title')||'').trim(),introduction:String(f.get('introduction')||''),capacity:Number(f.get('capacity')||0),price:Number(f.get('price')||0),application_start:toJstIso(String(f.get('application_start')||'')),application_end:toJstIso(String(f.get('application_end')||'')),spare1:String(f.get('spare1')||''),spare2:String(f.get('spare2')||''),updated_at:new Date().toISOString()};
 }
 export const POST:APIRoute=async({request,cookies,redirect})=>{
  const a=await requireAdmin(cookies,request);if(!a.ok)return new Response('Forbidden',{status:a.status});

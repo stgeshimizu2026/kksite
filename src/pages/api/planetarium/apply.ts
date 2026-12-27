@@ -26,7 +26,8 @@ export const POST:APIRoute=async({request,cookies})=>{
   const startDate=`${y}-${String(m).padStart(2,'0')}-01`;
   const ny=m===12?y+1:y; const nm=m===12?1:m+1;
   const nextDate=`${ny}-${String(nm).padStart(2,'0')}-01`;
-  const {data:program}=await svc.from('planetarium_programs').select('id,program_date').eq('id',programId).maybeSingle();
+  const {data:program}=await svc.from('planetarium_programs').select('id,program_date,application_end').eq('id',programId).maybeSingle();
+  if(program?.application_end && Date.now()>=Date.parse(program.application_end))return new Response('申込終了日時を過ぎています。',{status:400});
   if(!program)return new Response('番組が見つかりません。',{status:404});
   if(includeSelf && p.expires_at && String(program.program_date) > String(p.expires_at).slice(0,10)) return new Response(`会員本人の有効期限（${p.expires_at}）より後の番組には本人では予約できません。会員更新後にお申し込みください。`,{status:403});
   for(const childId of childIds){
@@ -63,6 +64,7 @@ export const POST:APIRoute=async({request,cookies})=>{
     if(m.includes('ONE_PER_DAY')||m.includes('RESERVED_DATE'))return new Response('この日はすでにプラネタリウムを予約しています。1日に1番組までです。',{status:400});
     if(m.includes('CAPACITY_FULL'))return new Response('この番組は選択した参加者全員分の定員がありません。',{status:400});
     if(m.includes('PRIVATE_PROGRAM'))return new Response('この番組は貸切上映のため申し込めません。',{status:400});
+    if(m.includes('APPLICATION_CLOSED'))return new Response('申込終了日時を過ぎています。',{status:400});
     if(m.includes('APPLICATION_NOT_STARTED'))return new Response('申込開始日時前です。',{status:400});
     if(m.includes('PROGRAM_ENDED'))return new Response('上映終了後の番組には申し込めません。',{status:400});
     if(m.includes('PROFILE_EXPIRED'))return new Response('会員有効期限が切れているため予約できません。会員更新後にお申し込みください。',{status:403});

@@ -1,19 +1,15 @@
-export const prerender = false;
-import type { APIRoute } from 'astro';
-import { requireAdmin, serviceClient } from '../../../../lib/supabase';
+export const prerender=false;
+import type {APIRoute} from 'astro';
+import {requireAdmin,serviceClient} from '../../../../lib/supabase';
 import {logAction} from '../../../../lib/audit';
-import {toJstIsoFromLocalInput} from '../../../../lib/settings';
-function toJstIso(v:string){if(!v)return null;if(/[zZ]|[+-]\d\d:\d\d$/.test(v))return new Date(v).toISOString();return new Date(`${v}:00+09:00`).toISOString();}
+import {convert} from '../../../../lib/import-csv';
 export const POST:APIRoute=async({request,cookies})=>{
- const a=await requireAdmin(cookies,request);if(!a.ok)return new Response(JSON.stringify({error:'権限がありません'}),{status:a.status,headers:{'content-type':'application/json'}});
- const {rows}=await request.json();if(!Array.isArray(rows)||!rows.length)return new Response(JSON.stringify({error:'CSVが空です'}),{status:400,headers:{'content-type':'application/json'}});
- const svc=serviceClient();let ok=0;try{
-  const clean=rows.filter((r:any)=>Object.values(r||{}).some(v=>String(v??'').trim()!==''));
-  const dateCounts=new Map<string,number>();
-  for(const r of clean){const date=String(r.program_date||'').trim(),title=String(r.title||'').trim();if(!date||!title)throw new Error('日付または番組名が空の行があります。');dateCounts.set(date,(dateCounts.get(date)||0)+1);}
-  for(const [date,n] of dateCounts){const current=(await svc.from('planetarium_programs').select('id',{count:'exact',head:true}).eq('program_date',date)).count||0;if(current+n>9)throw new Error(`${date} は既存${current}番組＋今回${n}番組で9番組を超えます。`);}
-  for(const r of clean){const date=String(r.program_date).trim();const row={program_date:date,start_time:String(r.start_time||''),end_time:String(r.end_time||''),duration_minutes:Number(r.duration_minutes||0),title:String(r.title||'').trim(),introduction:String(r.introduction||''),capacity:Number(r.capacity||0),price:Number(r.price||0),application_start:toJstIso(String(r.application_start||''))};if(!row.start_time||!row.end_time)throw new Error(`${date} ${row.title}: 開始時間・終了時間が必要です。`);if(row.duration_minutes<0||row.capacity<0||row.price<0)throw new Error(`${date} ${row.title}: 数値が不正です。`);const {error}=await svc.from('planetarium_programs').insert(row);if(error)throw error;ok++;}
- }catch(e){return new Response(JSON.stringify({error:`${ok}件登録後にエラー: ${String(e)}`}),{status:400,headers:{'content-type':'application/json'}})}
- await logAction({actorProfileId:a.profile.id,actorMemberCode:a.profile.member_code,actorRole:a.profile.role,action:'planetarium_program_bulk_create',targetType:'planetarium_program',summary:`count=${ok}`});
- return new Response(JSON.stringify({message:`プラネタリウム番組を${ok}件登録しました。`}),{headers:{'content-type':'application/json'}});
+ const a=await requireAdmin(cookies,request);if(!a.ok)return Response.json({error:'権限がありません。'},{status:a.status});
+ try{const f=await request.formData(),file=f.get('file');if(!(file instanceof File)||file.size>2000000)throw Error('2MB以下のCSVを指定してください。');
+ const rows=convert(new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()),'planetarium');const svc=serviceClient();
+ const counts=new Map<string,number>();for(const r of rows){const d=String(r.program_date);counts.set(d,(counts.get(d)||0)+1);}
+ for(const [d,n] of counts){const {count,error}=await svc.from('planetarium_programs').select('id',{count:'exact',head:true}).eq('program_date',d);if(error)throw Error('既存番組の確認に失敗しました。');if((count||0)+n>9)throw Error(`${d}: 1日最大9番組を超えます。`);}
+ const {error}=await svc.from('planetarium_programs').insert(rows);if(error){console.error('CSV insert failed',error.code);throw Error('DB登録に失敗しました。追加SQLと入力内容を確認してください。');}
+ await logAction({actorProfileId:a.profile.id,actorMemberCode:a.profile.member_code,actorRole:a.profile.role,action:'planetarium_bulk_create',targetType:'planetarium_programs',summary:'count='+rows.length});return Response.json({message:rows.length+'件登録しました。'});
+ }catch(e){return Response.json({error:e instanceof Error?e.message:'CSV登録に失敗しました。'},{status:400});}
 };
