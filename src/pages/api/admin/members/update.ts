@@ -24,6 +24,8 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   if(guardianError)return new Response(guardianError,{status:400});
   if(!['member','staff','admin','founder'].includes(role)) return new Response('権限が不正です。',{status:400});
   const { data: currentMember } = await svc.from('profiles').select('role').eq('id', id).maybeSingle();
+  if(!currentMember || (currentMember.role==='founder' && a.profile.role!=='founder')) return new Response('権限がありません。',{status:403});
+  if(newPassword && a.profile.role!=='founder') return new Response('権限がありません。',{status:403});
   if(role==='founder') {
     if(a.profile.role!=='founder') return new Response('創設者権限への変更は創設者だけが実行できます。',{status:403});
     if(currentMember?.role !== 'founder') {

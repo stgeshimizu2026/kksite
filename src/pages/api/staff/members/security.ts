@@ -11,6 +11,6 @@ export const POST:APIRoute=async({request,cookies,redirect})=>{
  const svc=serviceClient();const patch=action==='reissue'?{qr_nonce:randomBytes(32).toString('hex')}: {suspended_at:action==='suspend'?new Date().toISOString():null};
  const {data,error}=await svc.from('profiles').update(patch).eq('member_code',code).eq('role','member').is('deleted_at',null).select('id').single();
  if(error||!data)return new Response('更新できませんでした。',{status:400});
- await logAction({actorProfileId:a.profile.id,action:'member_'+action,targetType:'profile',targetId:data.id,summary:reason});
- return redirect('/staff/members?code='+encodeURIComponent(code),303);
+ await logAction({actorProfileId:a.profile.id,actorMemberCode:a.profile.member_code,actorRole:a.profile.role,targetMemberCode:code,action:'member_'+action,targetType:'profile',targetId:data.id,summary:reason});
+ return redirect(f.get('return_to')==='admin'&&a.profile.role!=='staff'?'/admin/members?q='+encodeURIComponent(code):'/staff/members?code='+encodeURIComponent(code),303);
 };
