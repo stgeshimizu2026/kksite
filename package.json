@@ -1,7 +1,7 @@
 {
   "name": "children-event-member-site",
   "private": true,
-  "version": "0.15.0-preview.17",
+  "version": "0.15.0-preview.18",
   "type": "module",
   "scripts": {
     "dev": "astro dev",
